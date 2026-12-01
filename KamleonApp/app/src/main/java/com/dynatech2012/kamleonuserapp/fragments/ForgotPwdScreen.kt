@@ -62,7 +62,8 @@ fun ForgotPwdScreen(
     val canSend = email.isNotBlank()
 
     // The XML root uses @color/bg_color_activity (translucent), so the activity shows through.
-    Box(Modifier.fillMaxSize().background(colorResource(R.color.bg_color_activity))) {
+    // White like Login and Register: the grey pill field would vanish on the light grey background.
+    Box(Modifier.fillMaxSize().background(colorResource(R.color.white))) {
         // The content can outgrow the window with large fonts or an open keyboard: scroll.
         Column(
             Modifier

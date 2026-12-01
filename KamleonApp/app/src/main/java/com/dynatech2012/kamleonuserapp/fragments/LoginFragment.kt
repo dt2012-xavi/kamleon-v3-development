@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,10 @@ class LoginFragment : Fragment() {
             var email by rememberSaveable { mutableStateOf("") }
             var password by remember { mutableStateOf("") }
             val state by viewModel.uiState.observeAsState(0)
+            // Signed in (6: the policy is still to accept; 7: on to the main screen): the password is not
+            // kept on a screen that stays visible a moment longer. A failed login keeps it, so a typo can be
+            // seen with the eye and fixed.
+            LaunchedEffect(state) { if (state == 6 || state == 7) password = "" }
             // Observed so a link that arrives while Login is open updates the text.
             val scanSavedAt by viewModel.pendingScanSavedAt.observeAsState()
 

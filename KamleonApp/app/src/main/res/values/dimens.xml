@@ -24,7 +24,7 @@
 
     <dimen name="round_blue_button_text_size">16sp</dimen>
 
-    <dimen name="round_blue_button_height">36dp</dimen>
+    <dimen name="round_blue_button_height">44dp</dimen>
     <dimen name="round_blue_button_corner_radius">24dp</dimen>
 
     <dimen name="nav_back_button_size">48dp</dimen>
@@ -32,6 +32,8 @@
     <dimen name="nav_back_button_left">16dp</dimen>
 
     <dimen name="input_text_box_height">34dp</dimen>
+    <!-- Compose fields: grey pill, label left and value right, the same height as on iOS. -->
+    <dimen name="kamleon_field_min_height">44dp</dimen>
     <dimen name="input_text_box_corner_radius">17dp</dimen>
     <dimen name="input_text_box_padding_h">10dp</dimen>
     <dimen name="input_text_box_eye_width">20dp</dimen>
