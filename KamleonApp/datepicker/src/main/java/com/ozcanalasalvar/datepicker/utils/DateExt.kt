@@ -57,6 +57,10 @@ fun Date.isFullDayOfMonth(minDate: Date, maxDate: Date): Boolean {
     return !(isMin || isMax)
 }
 
+/** Whether this is a later calendar day than [other]; the time of day does not count. */
+fun Date.isAfterDay(other: Date): Boolean =
+    compareValuesBy(this, other, { it.year }, { it.month }, { it.day }) > 0
+
 fun Date.withYear(year: Int): Date {
     return Date(year, this.month, this.day)
 }

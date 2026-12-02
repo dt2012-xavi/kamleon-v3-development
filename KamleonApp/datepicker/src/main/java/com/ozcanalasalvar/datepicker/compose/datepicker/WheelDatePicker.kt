@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ozcanalasalvar.datepicker.compose.component.SelectorView
 import com.ozcanalasalvar.datepicker.utils.daysOfDate
+import com.ozcanalasalvar.datepicker.utils.isAfterDay
 import com.ozcanalasalvar.datepicker.utils.monthsOfDate
 import com.ozcanalasalvar.datepicker.utils.withDay
 import com.ozcanalasalvar.datepicker.utils.withMonth
@@ -85,8 +86,17 @@ fun WheelDatePicker(
     val maxMonth = if (selectedDate.year == maxDate.year) maxDate.month else 12
     val maxDay = if (selectedDate.year == maxDate.year && selectedDate.month == maxDate.month) maxDate.day else 31
 
+    // Bumped to rebuild the wheels when the date has to be moved: they keep their own position.
+    var wheelsGeneration by remember { mutableStateOf(0) }
+
     LaunchedEffect(selectedDate) {
-        onDateChanged(selectedDate.day, selectedDate.month, selectedDate.year, selectedDate.date)
+        if (selectedDate.isAfterDay(maxDate)) {
+            // Past the limit (the minimum age): back to it, and the limit is never reported as exceeded.
+            selectedDate = Date(maxDate.date)
+            wheelsGeneration++
+        } else {
+            onDateChanged(selectedDate.day, selectedDate.month, selectedDate.year, selectedDate.date)
+        }
     }
 
     /*
@@ -109,80 +119,82 @@ fun WheelDatePicker(
         val height = (fontSize + 14).dp
 
 
-        Row(
-            modifier = Modifier
-                .nestedScroll(rememberNestedScrollInteropConnection())
-                .fillMaxSize()
-                .padding(start = 10.dp, end = 10.dp)
-        ) {
-            val maxIndexMonth = maxMonth - 1
-            val maxIndexDay = maxDay - 1
-            Log.d("TAG", "ssss maxDate: $maxDate _ maxIndexMonth: $maxIndexMonth")
-            Log.d("TAG", "ssss maxDate: $maxDate _ maxIndexDay: $maxIndexDay")
-            WheelView(modifier = Modifier.weight(7f),//.background(color = colorDarkError),
-                itemSize = DpSize(150.dp, height),
-                selection = maxOf(months.indexOf(selectedDate.month), 0),
-                maxIndex = maxIndexMonth,
-                itemCount = months.size,
-                rowOffset = offset,
-                selectorOption = SelectorOptions().copy(selectEffectEnabled = selectorEffectEnabled, enabled = false),
-                onFocusItem = {
-                    selectedDate = selectedDate.withMonth(months[it])
-                },
-                content = {
-                    Text(
-                        text = monthName(months[it]),
-                        textAlign = TextAlign.Start,
-                        modifier = Modifier.width(150.dp),//.background(color = colorLightTextSecondary),
-                        fontSize = fontSize.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (darkModeEnabled) colorDarkTextPrimary else colorLightTextPrimary
-                    )
-                })
-
-            key(days.size) {
-                WheelView(modifier = Modifier.weight(2f),//.background(color = colorLightTextSecondary),
+        key(wheelsGeneration) {
+            Row(
+                modifier = Modifier
+                    .nestedScroll(rememberNestedScrollInteropConnection())
+                    .fillMaxSize()
+                    .padding(start = 10.dp, end = 10.dp)
+            ) {
+                val maxIndexMonth = maxMonth - 1
+                val maxIndexDay = maxDay - 1
+                Log.d("TAG", "ssss maxDate: $maxDate _ maxIndexMonth: $maxIndexMonth")
+                Log.d("TAG", "ssss maxDate: $maxDate _ maxIndexDay: $maxIndexDay")
+                WheelView(modifier = Modifier.weight(7f),//.background(color = colorDarkError),
                     itemSize = DpSize(150.dp, height),
-                    selection = maxOf(days.indexOf(selectedDate.day), 0),
-                    maxIndex = maxDay - 1,
-                    itemCount = days.size,
+                    selection = maxOf(months.indexOf(selectedDate.month), 0),
+                    maxIndex = maxIndexMonth,
+                    itemCount = months.size,
                     rowOffset = offset,
                     selectorOption = SelectorOptions().copy(selectEffectEnabled = selectorEffectEnabled, enabled = false),
                     onFocusItem = {
-                        selectedDate = selectedDate.withDay(days[it])
+                        selectedDate = selectedDate.withMonth(months[it])
                     },
                     content = {
                         Text(
-                            text = days[it].toString(),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.width(50.dp),//.background(color = colorBlue),
+                            text = monthName(months[it]),
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.width(150.dp),//.background(color = colorLightTextSecondary),
+                            fontSize = fontSize.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (darkModeEnabled) colorDarkTextPrimary else colorLightTextPrimary
+                        )
+                    })
+
+                key(days.size) {
+                    WheelView(modifier = Modifier.weight(2f),//.background(color = colorLightTextSecondary),
+                        itemSize = DpSize(150.dp, height),
+                        selection = maxOf(days.indexOf(selectedDate.day), 0),
+                        maxIndex = maxDay - 1,
+                        itemCount = days.size,
+                        rowOffset = offset,
+                        selectorOption = SelectorOptions().copy(selectEffectEnabled = selectorEffectEnabled, enabled = false),
+                        onFocusItem = {
+                            selectedDate = selectedDate.withDay(days[it])
+                        },
+                        content = {
+                            Text(
+                                text = days[it].toString(),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.width(50.dp),//.background(color = colorBlue),
+                                fontSize = fontSize.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (darkModeEnabled) colorDarkTextPrimary else colorLightTextPrimary
+                            )
+                        })
+                }
+
+                WheelView(modifier = Modifier.weight(3f),//.background(color = colorBlue),
+                    itemSize = DpSize(150.dp, height),
+                    selection = years.indexOf(selectedDate.year),
+                    itemCount = years.size,
+                    rowOffset = offset,
+                    isEndless = false,//years.size > offset * 2,
+                    selectorOption = SelectorOptions().copy(selectEffectEnabled = selectorEffectEnabled, enabled = false),
+                    onFocusItem = {
+                        selectedDate = selectedDate.withYear(years[it])
+                    },
+                    content = {
+                        Text(
+                            text = years[it].toString(),
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(100.dp),//.background(color = colorDarkError),
                             fontSize = fontSize.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (darkModeEnabled) colorDarkTextPrimary else colorLightTextPrimary
                         )
                     })
             }
-
-            WheelView(modifier = Modifier.weight(3f),//.background(color = colorBlue),
-                itemSize = DpSize(150.dp, height),
-                selection = years.indexOf(selectedDate.year),
-                itemCount = years.size,
-                rowOffset = offset,
-                isEndless = false,//years.size > offset * 2,
-                selectorOption = SelectorOptions().copy(selectEffectEnabled = selectorEffectEnabled, enabled = false),
-                onFocusItem = {
-                    selectedDate = selectedDate.withYear(years[it])
-                },
-                content = {
-                    Text(
-                        text = years[it].toString(),
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(100.dp),//.background(color = colorDarkError),
-                        fontSize = fontSize.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (darkModeEnabled) colorDarkTextPrimary else colorLightTextPrimary
-                    )
-                })
         }
 
         Box(
