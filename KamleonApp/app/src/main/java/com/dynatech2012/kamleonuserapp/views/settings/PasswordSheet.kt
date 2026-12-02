@@ -51,6 +51,7 @@ class PasswordSheet : BottomSheetDialogFragment() {
     private var busy by mutableStateOf(false)
     /** The busy work is the reset email, shown by the link rather than by Save. */
     private var sendingReset by mutableStateOf(false)
+    private val guard = DiscardGuard(this)
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         ComposeView(requireContext()).apply {
@@ -66,6 +67,9 @@ class PasswordSheet : BottomSheetDialogFragment() {
                         strength = viewModel.passwordStrength(newPassword)
                     }
                 }
+                LaunchedEffect(currentPassword, newPassword, confirmPassword) {
+                    guard.hasChanges = currentPassword.isNotEmpty() || newPassword.isNotEmpty() || confirmPassword.isNotEmpty()
+                }
                 AppTheme(useDarkTheme = false) {
                     PasswordSheetContent(
                         currentPassword = currentPassword,
@@ -80,7 +84,8 @@ class PasswordSheet : BottomSheetDialogFragment() {
                         onNewPasswordChange = { newPassword = it; newError = null },
                         onConfirmPasswordChange = { confirmPassword = it },
                         onSave = ::save,
-                        onForgotPassword = ::confirmReset
+                        onForgotPassword = ::confirmReset,
+                        onClose = guard::close
                     )
                 }
             }
@@ -111,6 +116,7 @@ class PasswordSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         onKamleonSheetResult(SHEET_RESET) { if (it == SheetResult.PRIMARY) sendReset() }
+        guard.install()
     }
 
     /** "Forgot password?": says where the link goes and sends it only once confirmed. */
@@ -147,12 +153,12 @@ class PasswordSheet : BottomSheetDialogFragment() {
         if (busy) return
         busy = true
         // Leaving mid-change would hide whether it worked.
-        isCancelable = false
+        guard.busy = true
         viewLifecycleOwner.lifecycleScope.launch {
             val done = action()
             if (!done) {
                 busy = false
-                isCancelable = true
+                guard.busy = false
             } else {
                 // Busy stays on while the sheet slides away: otherwise Save comes back for the
                 // length of the animation.

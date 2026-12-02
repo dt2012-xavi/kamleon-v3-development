@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -25,12 +26,14 @@ class PwdScreenTest {
     private var confirm by mutableStateOf("")
     private var saved = 0
     private var forgot = 0
+    private var closed = 0
 
     private fun setScreen(
         currentError: Int? = null,
         newError: Int? = null,
         strength: PasswordStrength? = null,
-        checking: Boolean = false
+        checking: Boolean = false,
+        closeable: Boolean = false
     ) = composeRule.setContent {
         AppTheme(useDarkTheme = false) {
             PasswordSheetContent(
@@ -39,13 +42,28 @@ class PwdScreenTest {
                 checking = checking, passwordStrength = strength,
                 onCurrentPasswordChange = { current = it }, onNewPasswordChange = { new = it },
                 onConfirmPasswordChange = { confirm = it },
-                onSave = { saved++ }, onForgotPassword = { forgot++ }
+                onSave = { saved++ }, onForgotPassword = { forgot++ },
+                onClose = if (closeable) ({ closed++ }) else null
             )
         }
     }
 
     private fun fillValid() {
         current = "old-secret-1"; new = "correct-horse-1"; confirm = "correct-horse-1"
+    }
+
+    @Test
+    fun closeButtonCloses() {
+        setScreen(closeable = true)
+        composeRule.onNodeWithTag("settings_sheet_close").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(1, closed) }
+    }
+
+    @Test
+    fun closeButtonIsOffWhileSaving() {
+        fillValid()
+        setScreen(checking = true, closeable = true)
+        composeRule.onNodeWithTag("settings_sheet_close").assertIsNotEnabled()
     }
 
     @Test

@@ -39,7 +39,6 @@ import com.dynatech2012.kamleonuserapp.security.PasswordLength
 import com.dynatech2012.kamleonuserapp.security.PasswordStrength
 import com.dynatech2012.kamleonuserapp.views.KamleonPasswordStrengthMeter
 import com.dynatech2012.kamleonuserapp.views.KamleonTextField
-import com.dynatech2012.kamleonuserapp.views.settings.FieldLabel
 import com.dynatech2012.kamleonuserapp.views.settings.SettingsSheetFrame
 import com.dynatech2012.kamleonuserapp.views.KamleonTextLink
 import com.dynatech2012.kamleonuserapp.views.kamleonCaption
@@ -70,7 +69,8 @@ fun PasswordSheetContent(
     onConfirmPasswordChange: (String) -> Unit,
     onSave: () -> Unit,
     onForgotPassword: () -> Unit,
-    sendingReset: Boolean = false
+    sendingReset: Boolean = false,
+    onClose: (() -> Unit)? = null
 ) {
     var submitted by remember { mutableStateOf(false) }
     val currentFocus = remember { FocusRequester() }
@@ -113,7 +113,8 @@ fun PasswordSheetContent(
         saveEnabled = !sendingReset,
         saving = checking,
         onSave = submit,
-        saveTestTag = "pwd_save"
+        saveTestTag = "pwd_save",
+        onClose = onClose
     ) {
         // The sheet can be dragged, so the scrolling form must hand its gestures to the sheet's
         // behaviour through the nested-scroll interop.
@@ -125,11 +126,10 @@ fun PasswordSheetContent(
                 .nestedScroll(rememberNestedScrollInteropConnection())
                 .verticalScroll(rememberScrollState())
         ) {
-            FieldLabel(stringResource(R.string.pwd_password))
             KamleonTextField(
                 value = currentPassword,
                 onValueChange = onCurrentPasswordChange,
-                placeholder = stringResource(R.string.placeholder_password),
+                placeholder = stringResource(R.string.field_current_password),
                 secure = true,
                 keyboardType = KeyboardType.Password,
                 autoCorrect = false,
@@ -170,11 +170,10 @@ fun PasswordSheetContent(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            FieldLabel(stringResource(R.string.pwd_new))
             KamleonTextField(
                 value = newPassword,
                 onValueChange = onNewPasswordChange,
-                placeholder = stringResource(R.string.placeholder_password),
+                placeholder = stringResource(R.string.field_new_password),
                 secure = true,
                 keyboardType = KeyboardType.Password,
                 autoCorrect = false,
@@ -192,11 +191,10 @@ fun PasswordSheetContent(
                 testTag = "pwd_new"
             )
             Spacer(Modifier.height(16.dp))
-            FieldLabel(stringResource(R.string.pwd_confirm))
             KamleonTextField(
                 value = confirmPassword,
                 onValueChange = onConfirmPasswordChange,
-                placeholder = stringResource(R.string.placeholder_password_repeat),
+                placeholder = stringResource(R.string.field_confirm_password),
                 secure = true,
                 keyboardType = KeyboardType.Password,
                 autoCorrect = false,
