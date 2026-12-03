@@ -111,4 +111,11 @@
     <color name="home_bg_no_measure_end">#B8B8B8</color>
     <!-- The light wheel pickers draw on this grey (the datepicker module's light primary). -->
     <color name="kamleon_picker_background">#FAFAFA</color>
+    <!-- Invitation state labels -->
+    <color name="invitation_pending_background">#FAD6D4</color>
+    <color name="invitation_pending_text">#8B0E0A</color>
+    <color name="invitation_expired_background">#FCEBA6</color>
+    <color name="invitation_expired_text">#8B5301</color>
+    <color name="invitation_accepted_background">#F4F5F5</color>
+    <color name="invitation_accepted_text_color">#0B0F12</color>
 </resources>

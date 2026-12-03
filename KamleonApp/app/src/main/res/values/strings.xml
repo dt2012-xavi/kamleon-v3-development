@@ -320,6 +320,7 @@
         <item quantity="one">Expires in %d day</item>
         <item quantity="other">Expires in %d days</item>
     </plurals>
+    <string name="invitation_pending">Pending</string>
     <string name="invitation_expired">Expired</string>
     <string name="invitation_accepted">Accepted</string>
     <string name="invitation_declined_state">Declined</string>
