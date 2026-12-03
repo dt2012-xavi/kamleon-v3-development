@@ -57,6 +57,24 @@ class PrivacyScreenTest {
     }
 
     @Test
+    fun opensWithTheTicksGivenAndReportsChanges() {
+        var last = booleanArrayOf()
+        composeRule.setContent {
+            AppTheme(useDarkTheme = false) {
+                PrivacyScreen(
+                    onBack = {}, onNext = {}, onOpenUrl = {}, onEmail = {},
+                    initiallyAccepted = booleanArrayOf(true, true, true),
+                    onAcceptedChange = { last = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("privacy_next").assertIsEnabled()
+        composeRule.onNodeWithTag("privacy_item_terms").toggle()
+        composeRule.runOnIdle { assertEquals(listOf(true, false, true), last.toList()) }
+    }
+
+    @Test
     fun backInvokesItsCallback() {
         var back = 0
         setScreen(onBack = { back++ })

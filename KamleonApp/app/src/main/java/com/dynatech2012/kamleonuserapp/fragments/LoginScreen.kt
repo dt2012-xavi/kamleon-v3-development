@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -134,6 +135,8 @@ fun LoginScreen(
                 placeholder = stringResource(R.string.placeholder_email),
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
+                // So password managers fill and save the login.
+                contentType = ContentType.Username + ContentType.EmailAddress,
                 errorText = emailError,
                 focusRequester = emailFocus,
                 enabled = !isLoading,
@@ -146,6 +149,7 @@ fun LoginScreen(
                 secure = true,
                 keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
+                contentType = ContentType.Password,
                 errorText = passwordError,
                 focusRequester = passwordFocus,
                 onImeAction = submit,

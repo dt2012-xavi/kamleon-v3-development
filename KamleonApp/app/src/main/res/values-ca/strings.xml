@@ -191,7 +191,6 @@
     <string name="profile_sheet_title_password">Contrasenya</string>
     <string name="profile_sheet_title_pin">PIN</string>
     <string name="profile_sheet_name_hint">Nom</string>
-    <string name="profile_sheet_pin_hint">6 dígits</string>
     <string name="profile_sheet_surname_hint">Cognoms</string>
 
     <string name="setting_label_noti">NOTIFICACIONS</string>
@@ -218,8 +217,6 @@
     <string name="setting_change_photo">Canvia la foto de perfil</string>
 
     <!-- Pin -->
-    <string name="pin_new">PIN NOU</string>
-    <string name="pin_confirm">CONFIRMA EL PIN</string>
     <string name="pin_error_dontmatch">El PIN nou i la confirmació no coincideixen</string>
 
     <string name="pwd_error_title">Error</string>
@@ -227,9 +224,6 @@
     <string name="pwd_error_generic">Hi ha hagut un error en actualitzar la contrasenya</string>
 
     <!-- Change Pass -->
-    <string name="pwd_password">CONTRASENYA ACTUAL</string>
-    <string name="pwd_new">CONTRASENYA NOVA</string>
-    <string name="pwd_confirm">CONFIRMA LA CONTRASENYA</string>
 
     <!-- Tab -->
     <string name="tab_home">INICI</string>
@@ -446,4 +440,18 @@
 
     <!-- Not shown: the language the app is displayed in, sent to analytics as appLanguage (web's closed list: en, es, cat). -->
     <string name="analytics_app_language">cat</string>
+    <!-- Close (X) of the Settings form sheets and its question when something was typed. -->
+    <string name="settings_close">Tanca</string>
+    <string name="settings_discard_title">Vols descartar els canvis?</string>
+    <string name="settings_discard_message">Es perdrà el que has escrit.</string>
+    <string name="settings_discard_confirm">Descarta</string>
+    <string name="settings_discard_keep">Continua editant</string>
+    <!-- Labels inside the password and PIN fields of Settings (the same as iOS: no label above). -->
+    <string name="field_current_password">Contrasenya actual</string>
+    <string name="field_new_password">Contrasenya nova</string>
+    <string name="field_confirm_password">Confirma la contrasenya</string>
+    <string name="field_new_pin">PIN nou</string>
+    <string name="field_confirm_pin">Confirma el PIN</string>
+    <!-- Under the PIN confirmation in Settings, the same sentence as iOS. -->
+    <string name="profile_sheet_pin_hint">Tria sis dígits. Els introduiràs a la pantalla de Kamleon abans de començar.</string>
 </resources>

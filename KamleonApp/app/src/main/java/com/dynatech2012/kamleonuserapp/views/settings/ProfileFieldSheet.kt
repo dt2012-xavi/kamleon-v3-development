@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -86,7 +90,8 @@ private const val WHEEL_OFFSET = 2
 /**
  * The frame every Settings sheet shares: the light rounded surface, the handle, the [title], the
  * sheet's [content] and Save. Save is off unless [saveEnabled] and turns into a spinner while
- * [saving].
+ * [saving]. A form sheet passes [onClose] to get the close (X) at the top right, off while saving
+ * (the sheet decides whether to ask before discarding: [DiscardGuard]).
  */
 @Composable
 fun SettingsSheetFrame(
@@ -95,9 +100,10 @@ fun SettingsSheetFrame(
     saving: Boolean,
     onSave: () -> Unit,
     saveTestTag: String = "profile_sheet_save",
+    onClose: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    SettingsSheetSurface(title) {
+    SettingsSheetSurface(title, onClose = onClose, closeEnabled = !saving) {
         content()
         Spacer(Modifier.height(24.dp))
         KamleonRoundButton(
@@ -110,10 +116,16 @@ fun SettingsSheetFrame(
     }
 }
 
-/** The light rounded surface of a Settings sheet with its handle and [title], above [content]. */
+/**
+ * The light rounded surface of a Settings sheet with its handle and [title], above [content]. With
+ * [onClose] it has a close (X) at the top right, aligned with the title, which stays centred and
+ * keeps its height (as on iOS).
+ */
 @Composable
 fun SettingsSheetSurface(
     title: String,
+    onClose: (() -> Unit)? = null,
+    closeEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
@@ -131,13 +143,44 @@ fun SettingsSheetSurface(
                 .background(colorResource(R.color.kamleon_secondary_grey_40), RoundedCornerShape(2.dp))
         )
         Spacer(Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = kamleonTitle(),
-            color = colorResource(R.color.kamleon_dark_grey),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().testTag("profile_sheet_title")
-        )
+        Box(Modifier.fillMaxWidth()) {
+            Text(
+                text = title,
+                style = kamleonTitle(),
+                color = colorResource(R.color.kamleon_dark_grey),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Room for the X on both sides, so a long title stays centred and never runs under it.
+                    .then(if (onClose != null) Modifier.padding(horizontal = 32.dp) else Modifier)
+                    .testTag("profile_sheet_title")
+            )
+            if (onClose != null) {
+                // matchParentSize: the 44 dp target overflows the title row instead of making it taller.
+                Box(Modifier.matchParentSize()) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .offset(x = 12.dp)
+                            .requiredSize(44.dp)
+                            .clickable(
+                                enabled = closeEnabled,
+                                role = Role.Button,
+                                onClickLabel = stringResource(R.string.settings_close),
+                                onClick = onClose
+                            )
+                            .testTag("settings_sheet_close")
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.settings_close),
+                            modifier = Modifier.size(20.dp).alpha(if (closeEnabled) 1f else 0.4f)
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(20.dp))
         content()
     }
@@ -153,7 +196,9 @@ fun ProfileFieldSheetContent(
     field: ProfileField,
     user: CustomUser,
     saving: Boolean,
-    onSave: (Map<String, Any>) -> Unit
+    onSave: (Map<String, Any>) -> Unit,
+    onClose: (() -> Unit)? = null,
+    onTypedChange: (Boolean) -> Unit = {}
 ) {
     var pending by remember { mutableStateOf<Map<String, Any>?>(null) }
     val save = { pending?.let(onSave); Unit }
@@ -161,7 +206,8 @@ fun ProfileFieldSheetContent(
         title = stringResource(field.title()),
         saveEnabled = pending != null,
         saving = saving,
-        onSave = save
+        onSave = save,
+        onClose = onClose
     ) {
         // Wheels and options are not text fields: they are held still while the save runs.
         Box(Modifier.lockedWhile(saving)) {
@@ -171,7 +217,7 @@ fun ProfileFieldSheetContent(
                 ProfileField.BIRTH -> BirthEditor(user, onChange = { pending = it })
                 ProfileField.HEIGHT -> HeightEditor(user, onChange = { pending = it })
                 ProfileField.WEIGHT -> WeightEditor(user, onChange = { pending = it })
-                ProfileField.PIN -> PinEditor(enabled = !saving, onChange = { pending = it }, onDone = save)
+                ProfileField.PIN -> PinEditor(enabled = !saving, onChange = { pending = it }, onDone = save, onTypedChange = onTypedChange)
             }
         }
     }
@@ -232,7 +278,12 @@ private fun NameEditor(user: CustomUser, enabled: Boolean, onChange: (Map<String
  * holding the signed-in phone may set it.
  */
 @Composable
-private fun PinEditor(enabled: Boolean, onChange: (Map<String, Any>?) -> Unit, onDone: () -> Unit) {
+private fun PinEditor(
+    enabled: Boolean,
+    onChange: (Map<String, Any>?) -> Unit,
+    onDone: () -> Unit,
+    onTypedChange: (Boolean) -> Unit = {}
+) {
     // PINs are deliberately kept out of saved instance state.
     var pin by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -240,14 +291,14 @@ private fun PinEditor(enabled: Boolean, onChange: (Map<String, Any>?) -> Unit, o
     LaunchedEffect(Unit) { focus.requestFocus() }
     val mismatch = ProfileValues.isCompletePin(pin) && ProfileValues.isCompletePin(confirm) && pin != confirm
     LaunchedEffect(pin, confirm) {
+        onTypedChange(pin.isNotEmpty() || confirm.isNotEmpty())
         onChange(if (ProfileValues.isCompletePin(pin) && pin == confirm) mapOf("pin" to pin.sha256()) else null)
     }
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(stringResource(R.string.pin_new))
         KamleonTextField(
             value = pin,
             onValueChange = { pin = ProfileValues.pinInput(it) },
-            placeholder = stringResource(R.string.profile_sheet_pin_hint),
+            placeholder = stringResource(R.string.field_new_pin),
             secure = true,
             keyboardType = KeyboardType.NumberPassword,
             focusRequester = focus,
@@ -255,17 +306,26 @@ private fun PinEditor(enabled: Boolean, onChange: (Map<String, Any>?) -> Unit, o
             testTag = "profile_sheet_pin"
         )
         Spacer(Modifier.height(16.dp))
-        FieldLabel(stringResource(R.string.pin_confirm))
         KamleonTextField(
             value = confirm,
             onValueChange = { confirm = ProfileValues.pinInput(it) },
-            placeholder = stringResource(R.string.profile_sheet_pin_hint),
+            placeholder = stringResource(R.string.field_confirm_pin),
             secure = true,
             keyboardType = KeyboardType.NumberPassword,
             imeAction = ImeAction.Done,
             onImeAction = onDone,
             errorText = if (mismatch) stringResource(R.string.pin_error_dontmatch) else null,
             enabled = enabled,
+            // What the PIN is for, as on iOS. The "don't match" error takes its place while it shows,
+            // like the password hint in the registration.
+            supportingContent = {
+                Text(
+                    text = stringResource(R.string.profile_sheet_pin_hint),
+                    style = kamleonCaption(),
+                    color = colorResource(R.color.kamleon_secondary_grey_60),
+                    modifier = Modifier.padding(start = 15.dp, end = 15.dp, top = 8.dp).testTag("profile_sheet_pin_hint")
+                )
+            },
             testTag = "profile_sheet_pin_confirm"
         )
     }
@@ -416,6 +476,10 @@ class ProfileFieldSheet : BottomSheetDialogFragment() {
         ProfileField.valueOf(requireArguments().getString(ARG_FIELD) ?: ProfileField.NAME.name)
     }
     private var saving by mutableStateOf(false)
+    private val guard = DiscardGuard(this)
+
+    /** The form sheets that have the close (X), the same as on iOS: so far, the PIN. */
+    private val closeable get() = field == ProfileField.PIN
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         ComposeView(requireContext()).apply {
@@ -425,10 +489,21 @@ class ProfileFieldSheet : BottomSheetDialogFragment() {
                     val user by viewModel.userData.observeAsState()
                     // The sheet edits what the profile had when it opened.
                     val opened = remember(user != null) { user }
-                    opened?.let { ProfileFieldSheetContent(field, it, saving, ::save) }
+                    opened?.let {
+                        ProfileFieldSheetContent(
+                            field, it, saving, ::save,
+                            onClose = if (closeable) guard::close else null,
+                            onTypedChange = { typed -> guard.hasChanges = typed }
+                        )
+                    }
                 }
             }
         }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        guard.install()
+    }
 
     override fun onStart() {
         super.onStart()
@@ -440,7 +515,7 @@ class ProfileFieldSheet : BottomSheetDialogFragment() {
         if (saving) return
         saving = true
         // Leaving mid-save would hide whether it worked.
-        isCancelable = false
+        guard.busy = true
         viewLifecycleOwner.lifecycleScope.launch {
             val response = viewModel.saveProfile(fields)
             if (response.isSuccess) {
@@ -452,7 +527,7 @@ class ProfileFieldSheet : BottomSheetDialogFragment() {
                 dismissAllowingStateLoss()
             } else {
                 saving = false
-                isCancelable = true
+                guard.busy = false
                 showActionFailedSheet(response.error)
             }
         }

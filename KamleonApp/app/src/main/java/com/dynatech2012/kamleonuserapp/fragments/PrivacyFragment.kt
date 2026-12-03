@@ -35,9 +35,14 @@ class PrivacyFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // The ticks are kept with the registration form below: they are still there after going back to
+        // it and returning, and go away with it, so a registration started again starts unticked.
+        val registration = findNavController().getBackStackEntry(R.id.registerFragment).savedStateHandle
         (view as ComposeView).setContent {
             AppTheme(useDarkTheme = false) {
                 PrivacyScreen(
+                    initiallyAccepted = registration[KEY_ACCEPTED] ?: BooleanArray(3),
+                    onAcceptedChange = { registration[KEY_ACCEPTED] = it },
                     // Pop instead of navigating forward: the Register screen below keeps what was typed.
                     onBack = { findNavController().popBackStack() },
                     onNext = {
@@ -57,5 +62,9 @@ class PrivacyFragment : Fragment() {
                 )
             }
         }
+    }
+
+    private companion object {
+        const val KEY_ACCEPTED = "privacy_accepted"
     }
 }

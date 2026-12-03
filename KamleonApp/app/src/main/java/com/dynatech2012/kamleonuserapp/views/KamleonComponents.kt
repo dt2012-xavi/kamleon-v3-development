@@ -18,6 +18,11 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -173,11 +178,11 @@ fun KamleonTextLink(
 }
 
 /**
- * The app's single-line text field: a pill with the placeholder inside (it disappears as soon as
- * there is text), left-aligned text, a visible outline (so it never vanishes on light backgrounds)
- * that turns teal while focused, and an eye toggle when [secure].
+ * The app's single-line text field, the same as iOS's: a grey pill with [placeholder] as a label on
+ * the left that stays there, the value on the right, no border except the red one of an error, and an
+ * eye toggle when [secure]. With the largest text sizes the label goes above the value.
  *
- * A disabled field (`enabled = false`) is read-only and greyed out; `isError` draws a red outline.
+ * A disabled field (`enabled = false`) is read-only and faded; `isError` draws a red outline.
  * [errorText] shows the message right under the field (red outline included), announces it to
  * accessibility services and scrolls it into view when the field has focus, so it never ends up
  * hidden behind the keyboard. [supportingContent] (e.g. a strength meter) takes the error's place
@@ -231,9 +236,12 @@ fun KamleonTextField(
             bringIntoView.bringIntoView(Rect(0f, 0f, blockSize.width.toFloat(), blockSize.height + extraBelow))
         }
     }
-    val shape = RoundedCornerShape(dimensionResource(R.dimen.input_text_box_corner_radius))
+    // Same as iOS: with the largest text sizes the label goes above the value instead of squeezing it.
+    val stacked = LocalDensity.current.fontScale >= STACKED_FONT_SCALE
+    val shape = if (stacked) RoundedCornerShape(24.dp) else RoundedCornerShape(percent = 50)
     val textStyle = kamleonBodySmall().copy(
-        color = colorResource(if (enabled) R.color.kamleon_secondary_grey_70 else R.color.kamleon_secondary_grey_60)
+        color = colorResource(R.color.kamleon_secondary_grey_70),
+        textAlign = if (stacked) TextAlign.Start else TextAlign.End
     )
     val eyeSize = Modifier.size(
         dimensionResource(R.dimen.input_text_box_eye_width),
@@ -274,67 +282,73 @@ fun KamleonTextField(
             visualTransformation = if (secure && secureOn) PasswordVisualTransformation() else VisualTransformation.None,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(dimensionResource(R.dimen.input_text_box_height))
+                .heightIn(min = dimensionResource(R.dimen.kamleon_field_min_height))
+                .alpha(if (enabled) 1f else DISABLED_FIELD_ALPHA)
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .then(if (errorText != null) Modifier.semantics { error(errorText) } else Modifier)
                 .then(if (contentType != null) Modifier.semantics { this.contentType = contentType } else Modifier)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
             decorationBox = { innerTextField ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(dimensionResource(R.dimen.input_text_box_height))
-                        .clip(shape)
-                        .background(colorResource(R.color.color_fa))
-                        .border(
-                            BorderStroke(
-                                1.dp,
-                                when {
-                                    showError -> colorResource(R.color.kmln_red)
-                                    focused -> colorResource(R.color.kamleon_blue)
-                                    else -> colorResource(R.color.kamleon_outline)
-                                }
-                            ),
-                            shape
-                        )
-                        .padding(horizontal = dimensionResource(R.dimen.input_text_box_padding_h) + 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) {
-                            Text(
-                                text = placeholder,
-                                style = kamleonBodySmall(),
-                                color = colorResource(R.color.kamleon_secondary_grey_60)
-                            )
-                        }
-                        innerTextField()
-                    }
-                    if (secure) {
+                val label: @Composable () -> Unit = {
+                    Text(
+                        text = placeholder,
+                        style = kamleonBodySmall(),
+                        color = colorResource(R.color.kamleon_secondary_grey_60),
+                        maxLines = if (stacked) Int.MAX_VALUE else 1
+                    )
+                }
+                val valueAndEye: @Composable (Modifier) -> Unit = { valueModifier ->
+                    Row(valueModifier, verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                // Tappable but not a keyboard focus stop: otherwise the IME "Next" action
-                                // from the password field lands on the eye instead of the next field.
-                                .focusProperties { canFocus = false }
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClickLabel = stringResource(
-                                        if (secureOn) R.string.auth_show_password else R.string.auth_hide_password
-                                    )
-                                ) { secureOn = !secureOn }
-                                .padding(start = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(if (secureOn) R.drawable.ic_eye_crossed else R.drawable.ic_eye_open),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = eyeSize
-                            )
+                            Modifier.weight(1f),
+                            contentAlignment = if (stacked) Alignment.CenterStart else Alignment.CenterEnd
+                        ) { innerTextField() }
+                        if (secure) {
+                            Box(
+                                modifier = Modifier
+                                    // Tappable but not a keyboard focus stop: otherwise the IME "Next" action
+                                    // from the password field lands on the eye instead of the next field.
+                                    .focusProperties { canFocus = false }
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClickLabel = stringResource(
+                                            if (secureOn) R.string.auth_show_password else R.string.auth_hide_password
+                                        )
+                                    ) { secureOn = !secureOn }
+                                    .padding(start = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(if (secureOn) R.drawable.ic_eye_crossed else R.drawable.ic_eye_open),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = eyeSize
+                                )
+                            }
                         }
+                    }
+                }
+                // A grey pill with the label on the left and the value on the right, as on iOS. No border
+                // except the red one of an error.
+                val container = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = dimensionResource(R.dimen.kamleon_field_min_height))
+                    .clip(shape)
+                    .background(colorResource(R.color.color_fa))
+                    .then(if (showError) Modifier.border(BorderStroke(1.dp, colorResource(R.color.kmln_red)), shape) else Modifier)
+                    .padding(horizontal = FIELD_PADDING_H, vertical = FIELD_PADDING_V)
+                if (stacked) {
+                    Column(container, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        label()
+                        valueAndEye(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(container, verticalAlignment = Alignment.CenterVertically) {
+                        label()
+                        Spacer(Modifier.width(8.dp))
+                        valueAndEye(Modifier.weight(1f))
                     }
                 }
             }
@@ -345,7 +359,7 @@ fun KamleonTextField(
                 style = kamleonCaption(),
                 color = colorResource(R.color.kmln_red),
                 modifier = Modifier
-                    .padding(start = dimensionResource(R.dimen.input_text_box_padding_h) + 4.dp, top = 4.dp)
+                    .padding(start = FIELD_PADDING_H, top = 4.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .then(if (testTag != null) Modifier.testTag(testTag + "_error") else Modifier)
             )
@@ -373,7 +387,8 @@ fun KamleonRoundButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val active = enabled && !loading
-    val shape = RoundedCornerShape(dimensionResource(R.dimen.round_blue_button_corner_radius))
+    // A full pill whatever its height (44 dp, the same as iOS).
+    val shape = RoundedCornerShape(percent = 50)
     val grey40 = colorResource(R.color.kamleon_secondary_grey_40)
     val target = when {
         loading && destructive -> colorResource(R.color.kmln_red)
@@ -422,6 +437,16 @@ fun KamleonRoundButton(
         }
     }
 }
+
+/** The field's inner margins, as on iOS (15 and 12 pt). */
+private val FIELD_PADDING_H = 15.dp
+private val FIELD_PADDING_V = 12.dp
+
+/** Font scale from which a field puts its label above the value (iOS: the accessibility text sizes). */
+private const val STACKED_FONT_SCALE = 1.5f
+
+/** A field held still while its form waits for an answer, as on iOS. */
+private const val DISABLED_FIELD_ALPHA = 0.6f
 
 /** How long a button takes to swap its label and spinner, and its colour. */
 private const val BUTTON_FADE_MS = 150

@@ -291,7 +291,8 @@ class AuthViewModel @Inject constructor(
             }
             _uiState.postValue(
                 if (!registerResult.isSuccess) -1
-                else if (authRepo.isEmailVerified) 7
+                // The email may have been verified during the questionnaire: ask the server.
+                else if (verifiedAfterReload(authRepo.isEmailVerified) { authRepo.reloadEmailVerified() }) 7
                 else 5
             )
         }
@@ -342,6 +343,8 @@ class AuthViewModel @Inject constructor(
     val isSignedIn: Boolean get() = authRepo.checkLogged
 
     fun login(email: String, pass: String) {
+        // Keyboards and password managers like to add a space after the address.
+        val email = email.trim()
         recoveringProfile = false
         profileCreated = false
         Timber.d("Login requested")

@@ -7,9 +7,9 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -25,6 +25,7 @@ import com.dynatech2012.kamleonuserapp.application.AppTheme
 import com.dynatech2012.kamleonuserapp.constants.UrlConstants
 import com.dynatech2012.kamleonuserapp.viewmodels.AuthViewModel
 import com.dynatech2012.kamleonuserapp.viewmodels.LoginState
+import com.dynatech2012.kamleonuserapp.viewmodels.signInWasAccepted
 import com.dynatech2012.kamleonuserapp.views.SheetResult
 import com.dynatech2012.kamleonuserapp.views.SheetSpec
 import com.dynatech2012.kamleonuserapp.views.onKamleonSheetResult
@@ -39,6 +40,12 @@ import timber.log.Timber
 class LoginFragment : Fragment() {
     /** Between "Resend" on the unverified-email sheet and the server's answer. */
     private var resendingVerification by mutableStateOf(false)
+
+    /** Held here, not in the composition, so that [handleState] can clear it. Never saved. */
+    private var password by mutableStateOf("")
+
+    /** Set on leaving for Register or "Forgot password": Login comes back empty, however the user returns. */
+    private var comeBackEmpty = false
 
     private val viewModel: AuthViewModel by activityViewModels()
 
@@ -59,9 +66,15 @@ class LoginFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         Timber.d("Login form displayed")
+        password = ""
         (view as ComposeView).setContent {
             var email by rememberSaveable { mutableStateOf("") }
-            var password by remember { mutableStateOf("") }
+            LaunchedEffect(Unit) {
+                if (comeBackEmpty) {
+                    comeBackEmpty = false
+                    email = ""
+                }
+            }
             val state by viewModel.uiState.observeAsState(0)
             // Observed so a link that arrives while Login is open updates the text.
             val scanSavedAt by viewModel.pendingScanSavedAt.observeAsState()
@@ -78,10 +91,12 @@ class LoginFragment : Fragment() {
                     onPasswordChange = { password = it },
                     onSignIn = { viewModel.login(email, password) },
                     onForgotPassword = {
+                        comeBackEmpty = true
                         findNavController().navigate(R.id.action_loginFragment_to_forgotPwdFragment)
                     },
                     onRegister = {
                         Analytics.track(AnalyticsEvents.SIGNUP_STARTED)
+                        comeBackEmpty = true
                         findNavController().navigate(R.id.action_loginFragment_to_registerFragment)
                     }
                 )
@@ -134,6 +149,10 @@ class LoginFragment : Fragment() {
     }
 
     private fun handleState(state: Int) {
+        // Once Firebase accepts it, the password is not kept on the screen, whatever comes next. A failed
+        // sign-in keeps it, so a typo can be seen with the eye and fixed. Done here and not in the
+        // composition: states that are reset at once would never reach it.
+        if (signInWasAccepted(state)) password = ""
         if (state == 3 || state == -6) resendingVerification = false
         when (state) {
             in Int.MIN_VALUE..-1 -> {
