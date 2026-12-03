@@ -20,6 +20,7 @@ import com.dynatech2012.kamleonuserapp.R
 import com.dynatech2012.kamleonuserapp.analytics.Analytics
 import com.dynatech2012.kamleonuserapp.analytics.AuthFlowTracker
 import com.dynatech2012.kamleonuserapp.application.AppTheme
+import com.dynatech2012.kamleonuserapp.models.cleanName
 import com.dynatech2012.kamleonuserapp.security.PasswordStrength
 import com.dynatech2012.kamleonuserapp.viewmodels.AuthViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -99,8 +100,9 @@ class RegisterFragment : Fragment() {
                     onRepeatPasswordChange = { repeatPassword = it; error = null },
                     onCreate = {
                         Timber.d("Registration form submitted")
-                        viewModel.fName = firstName.trim()
-                        viewModel.lName = lastName.trim()
+                        // A name with nothing the web accepts counts as missing.
+                        viewModel.fName = cleanName(firstName)
+                        viewModel.lName = cleanName(lastName)
                         viewModel.email = email.trim()
                         viewModel.pass = password
                         viewModel.checkRegisterInputs()

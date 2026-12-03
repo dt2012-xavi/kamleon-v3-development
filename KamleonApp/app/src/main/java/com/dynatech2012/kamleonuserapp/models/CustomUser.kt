@@ -1,6 +1,5 @@
 package com.dynatech2012.kamleonuserapp.models
 
-import com.dynatech2012.kamleonuserapp.extensions.sha256
 import java.util.Date
 
 data class CustomUser(
@@ -23,7 +22,8 @@ data class CustomUser(
     var kamleonPermissions: KamleonPermissions = KamleonPermissions(),
     var organizationsPermissions: Map<String, KamleonPermissions> = mapOf(),
     var phone: String = "",
-    var pin: String = "123456".sha256(),
+    /** The hash of the PIN; empty until the person sets one, as for users created on the web. */
+    var pin: String = "",
     var rfid: String = "",
     var teamsPermissions: Map<String, KamleonPermissions> = mapOf(),
     var token: String? = null,

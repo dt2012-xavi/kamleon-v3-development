@@ -64,6 +64,8 @@ object OnboardingSteps {
 
     /** Minimum age to use the app: also the default and the latest selectable birth date. */
     const val MIN_AGE = 14
+    /** The oldest age the web accepts. */
+    const val MAX_AGE = 120
 }
 
 /**

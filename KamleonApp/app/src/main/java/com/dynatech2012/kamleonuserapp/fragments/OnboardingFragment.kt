@@ -54,8 +54,11 @@ class OnboardingFragment : Fragment() {
 
     // Users must meet the minimum age: that is both the default and the latest allowed date.
     private val maxBirthDate = PickerDate(Date().addYears(-OnboardingSteps.MIN_AGE).time)
-    private val birthYearsRange =
-        1904..Calendar.getInstance().apply { time = Date().addYears(-OnboardingSteps.MIN_AGE) }.get(Calendar.YEAR)
+    private val birthYearsRange = yearOfAge(OnboardingSteps.MAX_AGE)..yearOfAge(OnboardingSteps.MIN_AGE)
+
+    /** The year someone who turns [age] today was born in. */
+    private fun yearOfAge(age: Int): Int =
+        Calendar.getInstance().apply { time = Date().addYears(-age) }.get(Calendar.YEAR)
 
     // Latest picker selections. Plain fields: they are only read when a step is (re)composed or
     // when "Next" is pressed.

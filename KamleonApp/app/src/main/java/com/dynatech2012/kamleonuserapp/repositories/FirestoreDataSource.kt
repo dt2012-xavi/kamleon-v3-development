@@ -43,6 +43,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import java.util.Date
+import com.dynatech2012.kamleonuserapp.models.newUserDocument
+import com.google.firebase.firestore.FieldValue
+import java.util.Locale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
@@ -65,7 +68,8 @@ class FirestoreDataSource @Inject constructor(
             val doc = db.collection(USERS_COLLECTION).document(uuid)
             val newProfile = CustomUser(
                 uuid,
-                email,
+                // The account's own spelling of the address, when the session has it.
+                userRepository.email ?: email,
                 fName,
                 lName,
                 UserStatus.active,
@@ -79,7 +83,14 @@ class FirestoreDataSource @Inject constructor(
                         existing.toObject<CustomUser>()
                             ?: throw IllegalStateException("User profile could not be parsed")
                     } else {
-                        transaction.set(doc, newProfile)
+                        transaction.set(
+                            doc,
+                            newUserDocument(
+                                newProfile,
+                                createdAt = FieldValue.serverTimestamp(),
+                                languageId = CloudFunctions.emailLocaleFor(Locale.getDefault().language)
+                            )
+                        )
                         newProfile
                     }
                 }.await()
