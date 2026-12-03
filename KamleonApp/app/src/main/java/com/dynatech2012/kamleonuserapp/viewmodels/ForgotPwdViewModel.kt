@@ -27,11 +27,12 @@ class ForgotPwdViewModel @Inject constructor(
     private val _resetPwdSuccess = MutableLiveData<ActionResult>()
     val resetPwdSuccess: LiveData<ActionResult> = _resetPwdSuccess
     fun resetPwd(email: String) {
+        val address = email.trim()
         Timber.d("Password reset requested")
         // After a link already sent, asking again is a new attempt.
         Analytics.auth?.enter(AuthFlowTracker.Flow.FORGOT_PASSWORD)
         viewModelScope.launch(Dispatchers.IO) {
-            val response = cloudFunctions.resetPwd(email)
+            val response = cloudFunctions.resetPwd(address)
             Timber.d("Password reset request completed: success=%s", response.isSuccess)
             trackPasswordResetRequest(response)
             _resetPwdSuccess.postValue(actionResultOf(response))

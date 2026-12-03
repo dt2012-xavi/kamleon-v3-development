@@ -44,6 +44,13 @@ internal object LoginState {
     const val PROFILE_MISSING = 8
 }
 
+/** Whether [state] says that Firebase accepted the password, whatever stands in the way afterwards. */
+internal fun signInWasAccepted(state: Int): Boolean = when (state) {
+    6, 7, LoginState.PROFILE_MISSING, LoginState.EMAIL_NOT_VERIFIED, LoginState.ACCOUNT_REJECTED,
+    LoginState.PROFILE_RETRY, LoginState.POLICY_RETRY -> true
+    else -> false
+}
+
 /** Why a sign-in failed, in the terms the user needs: what to do differs for each. */
 internal enum class AuthErrorKind { InvalidCredentials, UserNotFound, UserDisabled, TooManyRequests, Network, Other }
 

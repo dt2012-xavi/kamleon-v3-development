@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,12 +67,16 @@ fun PrivacyScreen(
     onBack: () -> Unit,
     onNext: () -> Unit,
     onOpenUrl: (String) -> Unit,
-    onEmail: (String) -> Unit
+    onEmail: (String) -> Unit,
+    // The three ticks when the screen opens, and every change to them, in the order shown.
+    initiallyAccepted: BooleanArray = BooleanArray(3),
+    onAcceptedChange: (BooleanArray) -> Unit = {}
 ) {
     // Saveable so the choices survive rotation and process death.
-    var policy by rememberSaveable { mutableStateOf(false) }
-    var terms by rememberSaveable { mutableStateOf(false) }
-    var consent by rememberSaveable { mutableStateOf(false) }
+    var policy by rememberSaveable { mutableStateOf(initiallyAccepted[0]) }
+    var terms by rememberSaveable { mutableStateOf(initiallyAccepted[1]) }
+    var consent by rememberSaveable { mutableStateOf(initiallyAccepted[2]) }
+    LaunchedEffect(policy, terms, consent) { onAcceptedChange(booleanArrayOf(policy, terms, consent)) }
     val allAccepted = policy && terms && consent
 
     val darkGrey = colorResource(R.color.kamleon_dark_grey)
