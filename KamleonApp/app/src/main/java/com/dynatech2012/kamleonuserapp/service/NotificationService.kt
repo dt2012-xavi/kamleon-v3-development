@@ -12,9 +12,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.dynatech2012.kamleonuserapp.R
 import com.dynatech2012.kamleonuserapp.constants.Constants.NOTIFICATION_KEY_TITLE
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.PUSH_NOTIFICATION
-import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_NEW_MEASURE
 import com.dynatech2012.kamleonuserapp.utils.DebugLog
-import com.dynatech2012.kamleonuserapp.utils.SharedPrefUtil
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -43,7 +41,6 @@ class NotificationService : FirebaseMessagingService() {
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         DebugLog.d(TAG) { "FCM message received" }
         if (remoteMessage.data[NOTIFICATION_KEY_TITLE] != null) showNewMeasure()
-        SharedPrefUtil(applicationContext).saveBoolean(PREF_NEW_MEASURE, true)
         // The open app reloads the measures.
         LocalBroadcastManager.getInstance(this).sendBroadcast(Intent(PUSH_NOTIFICATION))
     }

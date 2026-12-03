@@ -16,7 +16,6 @@ object PreferenceConstants {
     const val PREF_USER_ASKED_FOR_PERMISSION = "permissions"
     const val PREF_FIRST_LOGIN = "firstLogin"
     const val PREF_ACCEPTED_POLICY = "acceptedPolicy"
-    const val PREF_NEW_MEASURE = "newMeasure"
     /** The installation ID this phone last saved in the user's pushDevices, to replace it when it changes. */
     const val PREF_PUSH_FID = "pushFid"
     /** Whether the scanner's how-to sheet has been shown once; after that it opens from its button. */

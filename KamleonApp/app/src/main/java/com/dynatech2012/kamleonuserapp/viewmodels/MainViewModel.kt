@@ -12,7 +12,6 @@ import com.dynatech2012.kamleonuserapp.views.forgetCachedImages
 import com.dynatech2012.kamleonuserapp.views.profileImageUrlOf
 import com.dynatech2012.kamleonuserapp.network.ActionResult
 import com.dynatech2012.kamleonuserapp.network.actionResultOf
-import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_NEW_MEASURE
 import com.dynatech2012.kamleonuserapp.database.AverageDailyMeasureData
 import com.dynatech2012.kamleonuserapp.database.AverageMonthlyMeasureData
 import com.dynatech2012.kamleonuserapp.database.MeasureData
@@ -39,7 +38,8 @@ import com.dynatech2012.kamleonuserapp.security.PasswordPolicyResult
 import com.dynatech2012.kamleonuserapp.security.PasswordStrength
 import com.dynatech2012.kamleonuserapp.utils.DebugLog
 import com.dynatech2012.kamleonuserapp.utils.ProfilePhoto
-import com.dynatech2012.kamleonuserapp.utils.SharedPrefUtil
+import com.dynatech2012.kamleonuserapp.utils.CoalescedLoad
+import com.dynatech2012.kamleonuserapp.utils.replacingById
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -202,92 +202,96 @@ class MainViewModel @Inject constructor(
         getUserMeasures()
     }
 
+    /**
+     * Shows the saved samples and fetches the newer ones: on opening the tabs, each time the app comes
+     * back to them, on a push and on Retry. Two of these at once would save the same samples twice.
+     */
     fun getUserMeasures() {
-        viewModelScope.launch(Dispatchers.IO) {
-            DebugLog.d(TAG) { "will try to get measures from DB and from FS" }
-            val measuresLoaded = ArrayList<MeasureData>()
-            val dailyLoaded = ArrayList<AverageDailyMeasureData>()
-            val monthlyLoaded = ArrayList<AverageMonthlyMeasureData>()
-            val responseMeasuresDB =
-                measuresRepository.getUserLastMeasureFromDB()//.collect { lastM ->
-            if (responseMeasuresDB.isSuccess && responseMeasuresDB.dataValue != null) {
-                DebugLog.d(TAG) { "got measures from DB size: ${responseMeasuresDB.dataValue?.size}" }
-                responseMeasuresDB.dataValue?.let { measuresDB ->
-                    measuresLoaded.clear() // not necessary
-                    measuresLoaded.addAll(measuresDB)
-                    _measures.postValue(measuresDB)
-                    if (measuresDB.size > 0) {
-                        DebugLog.d(TAG) { "got measures from DB not empty" }
-                        _lastMeasure.postValue(measuresDB[0])
-                    } else {
-                        DebugLog.d(TAG) { "got measures from DB EMPTY" }
-                    }
-                }
-            }
-            val responseMeasuresFS =
-                measuresRepository.getUserMeasuresFromFS(userRepository.uuid)//.collect { meas ->
-            if (responseMeasuresFS.isSuccess && responseMeasuresFS.dataValue != null) {
-                DebugLog.d(TAG) { "got measures from FS success size: ${responseMeasuresFS.dataValue?.size}" }
-                responseMeasuresFS.dataValue?.let { measuresFB ->
-                    measuresLoaded.addAll(measuresFB)
-                    _measures.postValue(measuresLoaded)
-                    if (measuresFB.size > 0) {
-                        DebugLog.d(TAG) { "got measures from FS not empty" }
-                        _lastMeasure.postValue(measuresFB[0])
-                    } else {
-                        DebugLog.d(TAG) { "got measures from FS EMPTY" }
-                    }
-                }
-            }
-            // Only matters while nothing is shown: Home ignores it once it has a sample on screen.
-            homeStatusAfterLoad(measuresLoaded.size, responseMeasuresFS.isSuccess)?.let { _homeStatus.postValue(it) }
-            val responseDailyDB = measuresRepository.getDailyAveragesFromDB()
-            if (responseDailyDB.isSuccess && responseDailyDB.dataValue != null) {
-                DebugLog.d(TAG) { "got daily from DB size: ${responseDailyDB.dataValue?.size}" }
-                responseDailyDB.dataValue?.let { dailyDB ->
-                    dailyLoaded.clear() // not necessary
-                    dailyLoaded.addAll(dailyDB)
-                    _averageDailyMeasures.postValue(dailyDB)
-                    if (dailyDB.size == 0) {
-                        DebugLog.d(TAG) { "got daily from DB EMPTY" }
-                    }
-                }
-            }
-            val responseMonthlyDB = measuresRepository.getMonthlyAveragesFromDB()
-            if (responseMonthlyDB.isSuccess && responseMonthlyDB.dataValue != null) {
-                DebugLog.d(TAG) { "got monthly from DB size: ${responseMonthlyDB.dataValue?.size}" }
-                responseMonthlyDB.dataValue?.let { monthlyDB ->
-                    monthlyLoaded.clear() // not necessary
-                    monthlyLoaded.addAll(monthlyDB)
-                    _averageMonthlyMeasures.postValue(monthlyDB)
-                    if (monthlyDB.size == 0) {
-                        DebugLog.d(TAG) { "got monthly from DB EMPTY" }
-                    }
-                }
-            }
-            val avDay =
-                measuresRepository.getUserDailyAverages(userRepository.uuid)//.collect { avDay ->
-            if (avDay.isSuccess && avDay.dataValue != null) {
-                DebugLog.d(TAG) { "got measures daily finally 2" }
-                avDay.dataValue?.let { dailyMeasures ->
-                    DebugLog.d(TAG) { "got measures daily finally 2 size ${dailyMeasures.size}" }
-                    dailyLoaded.addAll(dailyMeasures)
-                    _averageDailyMeasures.postValue(dailyLoaded)
-                }
-            }
-            val avMon =
-                measuresRepository.getUserMonthlyAverages(userRepository.uuid)//.collect { avMon ->
-            if (avMon.isSuccess && avMon.dataValue != null) {
-                DebugLog.d(TAG) { "got measures monthly finally 2" }
-                avMon.dataValue?.let { monthlyMeasures ->
-                    DebugLog.d(TAG) { "got measures monthly finally 2 size ${monthlyMeasures.size}" }
-                    monthlyLoaded.addAll(monthlyMeasures)
-                    _averageMonthlyMeasures.postValue(monthlyLoaded)
+        viewModelScope.launch(Dispatchers.IO) { measuresLoad.request() }
+    }
+
+    private val measuresLoad = CoalescedLoad { loadUserMeasures() }
+
+    private suspend fun loadUserMeasures() {
+        DebugLog.d(TAG) { "will try to get measures from DB and from FS" }
+        val measuresLoaded = ArrayList<MeasureData>()
+        val dailyLoaded = ArrayList<AverageDailyMeasureData>()
+        val monthlyLoaded = ArrayList<AverageMonthlyMeasureData>()
+        val responseMeasuresDB =
+            measuresRepository.getUserLastMeasureFromDB()//.collect { lastM ->
+        if (responseMeasuresDB.isSuccess && responseMeasuresDB.dataValue != null) {
+            DebugLog.d(TAG) { "got measures from DB size: ${responseMeasuresDB.dataValue?.size}" }
+            responseMeasuresDB.dataValue?.let { measuresDB ->
+                measuresLoaded.clear() // not necessary
+                measuresLoaded.addAll(measuresDB)
+                _measures.postValue(measuresDB)
+                if (measuresDB.size > 0) {
+                    DebugLog.d(TAG) { "got measures from DB not empty" }
+                    _lastMeasure.postValue(measuresDB[0])
+                } else {
+                    DebugLog.d(TAG) { "got measures from DB EMPTY" }
                 }
             }
         }
-        SharedPrefUtil(appContext).saveBoolean(PREF_NEW_MEASURE, false)
-
+        val responseMeasuresFS =
+            measuresRepository.getUserMeasuresFromFS(userRepository.uuid)//.collect { meas ->
+        if (responseMeasuresFS.isSuccess && responseMeasuresFS.dataValue != null) {
+            DebugLog.d(TAG) { "got measures from FS success size: ${responseMeasuresFS.dataValue?.size}" }
+            responseMeasuresFS.dataValue?.let { measuresFB ->
+                measuresLoaded.addAll(measuresFB)
+                _measures.postValue(measuresLoaded)
+                if (measuresFB.size > 0) {
+                    DebugLog.d(TAG) { "got measures from FS not empty" }
+                    _lastMeasure.postValue(measuresFB[0])
+                } else {
+                    DebugLog.d(TAG) { "got measures from FS EMPTY" }
+                }
+            }
+        }
+        // Only matters while nothing is shown: Home ignores it once it has a sample on screen.
+        homeStatusAfterLoad(measuresLoaded.size, responseMeasuresFS.isSuccess)?.let { _homeStatus.postValue(it) }
+        val responseDailyDB = measuresRepository.getDailyAveragesFromDB()
+        if (responseDailyDB.isSuccess && responseDailyDB.dataValue != null) {
+            DebugLog.d(TAG) { "got daily from DB size: ${responseDailyDB.dataValue?.size}" }
+            responseDailyDB.dataValue?.let { dailyDB ->
+                dailyLoaded.clear() // not necessary
+                dailyLoaded.addAll(dailyDB)
+                _averageDailyMeasures.postValue(dailyDB)
+                if (dailyDB.size == 0) {
+                    DebugLog.d(TAG) { "got daily from DB EMPTY" }
+                }
+            }
+        }
+        val responseMonthlyDB = measuresRepository.getMonthlyAveragesFromDB()
+        if (responseMonthlyDB.isSuccess && responseMonthlyDB.dataValue != null) {
+            DebugLog.d(TAG) { "got monthly from DB size: ${responseMonthlyDB.dataValue?.size}" }
+            responseMonthlyDB.dataValue?.let { monthlyDB ->
+                monthlyLoaded.clear() // not necessary
+                monthlyLoaded.addAll(monthlyDB)
+                _averageMonthlyMeasures.postValue(monthlyDB)
+                if (monthlyDB.size == 0) {
+                    DebugLog.d(TAG) { "got monthly from DB EMPTY" }
+                }
+            }
+        }
+        val avDay =
+            measuresRepository.getUserDailyAverages(userRepository.uuid)//.collect { avDay ->
+        if (avDay.isSuccess && avDay.dataValue != null) {
+            DebugLog.d(TAG) { "got measures daily finally 2" }
+            avDay.dataValue?.let { dailyMeasures ->
+                DebugLog.d(TAG) { "got measures daily finally 2 size ${dailyMeasures.size}" }
+                _averageDailyMeasures.postValue(replacingById(dailyLoaded, dailyMeasures) { it.id })
+            }
+        }
+        val avMon =
+            measuresRepository.getUserMonthlyAverages(userRepository.uuid)//.collect { avMon ->
+        if (avMon.isSuccess && avMon.dataValue != null) {
+            DebugLog.d(TAG) { "got measures monthly finally 2" }
+            avMon.dataValue?.let { monthlyMeasures ->
+                DebugLog.d(TAG) { "got measures monthly finally 2 size ${monthlyMeasures.size}" }
+                _averageMonthlyMeasures.postValue(replacingById(monthlyLoaded, monthlyMeasures) { it.id })
+            }
+        }
     }
 
     /** The user's roles, grouped by organization, for the roles sheet. */
@@ -385,13 +389,6 @@ class MainViewModel @Inject constructor(
      * to expose all MONTHLY measures to fragment at once <br></br>
      * (from database and from realtime)
     </font> */
-
-    fun checkNewMeasures() {
-        val newMeasures = SharedPrefUtil(appContext).getBoolean(PREF_NEW_MEASURE, false)
-        if (newMeasures) {
-            getUserMeasures()
-        }
-    }
 
     var tutorialComingFromHome: Boolean = true
 
