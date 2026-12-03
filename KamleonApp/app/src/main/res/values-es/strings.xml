@@ -296,6 +296,7 @@
         <item quantity="many">Caduca en %d días</item>
         <item quantity="other">Caduca en %d días</item>
     </plurals>
+    <string name="invitation_pending">Pendiente</string>
     <string name="invitation_expired">Caducada</string>
     <string name="invitation_accepted">Aceptada</string>
     <string name="invitation_declined_state">Rechazada</string>

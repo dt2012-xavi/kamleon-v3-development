@@ -120,12 +120,12 @@ class TabFragment : BaseFragment<ActivityTabBinding>() {
 
         initObservers()
         viewModel.getUserData()
-        viewModel.getUserMeasures()
     }
 
     override fun onResume() {
         super.onResume()
-        viewModel.checkNewMeasures()
+        // On opening the tabs and on every return to the app: a new sample shows without waiting for a push.
+        viewModel.getUserMeasures()
         // Back from the app settings (or the permission was changed meanwhile): start or explain.
         if (scannerShown && camera == null) refreshCameraAccess(askIfNeverAsked = false)
     }

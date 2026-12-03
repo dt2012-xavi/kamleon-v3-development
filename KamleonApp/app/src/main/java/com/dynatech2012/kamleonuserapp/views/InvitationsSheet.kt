@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -368,11 +369,11 @@ private fun InvitationCard(
                 Text(text = it, style = kamleonBodySmall(), color = grey, modifier = Modifier.padding(top = 2.dp))
             }
             when (item.state) {
-                InvitationItem.State.ACCEPTED -> Pill(stringResource(R.string.invitation_accepted), Modifier.padding(top = 10.dp))
-                InvitationItem.State.DECLINED -> Pill(stringResource(R.string.invitation_declined_state), Modifier.padding(top = 10.dp))
-                InvitationItem.State.DISMISSED -> Pill(stringResource(R.string.invitation_expired), Modifier.padding(top = 10.dp))
+                InvitationItem.State.ACCEPTED -> Pill(stringResource(R.string.invitation_accepted), PillStyle.Accepted, Modifier.padding(top = 10.dp))
+                InvitationItem.State.DECLINED -> Pill(stringResource(R.string.invitation_declined_state), PillStyle.Declined, Modifier.padding(top = 10.dp))
+                InvitationItem.State.DISMISSED -> Pill(stringResource(R.string.invitation_expired), PillStyle.Expired, Modifier.padding(top = 10.dp))
                 InvitationItem.State.EXPIRED -> {
-                    Pill(stringResource(R.string.invitation_expired), Modifier.padding(top = 10.dp))
+                    Pill(stringResource(R.string.invitation_expired), PillStyle.Expired, Modifier.padding(top = 10.dp))
                     Spacer(Modifier.height(12.dp))
                     KamleonRoundButton(
                         text = stringResource(R.string.invitation_dismiss),
@@ -383,6 +384,7 @@ private fun InvitationCard(
                     )
                 }
                 InvitationItem.State.PENDING -> {
+                    Pill(stringResource(R.string.invitation_pending), PillStyle.Pending, Modifier.padding(top = 10.dp))
                     InvitationRules.expiresAt(item.record)?.let {
                         Text(text = expiresIn(it, now), style = kamleonCaption(), color = grey, modifier = Modifier.padding(top = 6.dp))
                     }
@@ -435,14 +437,22 @@ private fun PrivacyBox(agreed: Boolean, enabled: Boolean, onAgree: (Boolean) -> 
     }
 }
 
+/** The colours of each state label, the same as on iOS. */
+private enum class PillStyle(@ColorRes val background: Int, @ColorRes val text: Int) {
+    Pending(R.color.invitation_pending_background, R.color.invitation_pending_text),
+    Expired(R.color.invitation_expired_background, R.color.invitation_expired_text),
+    Accepted(R.color.invitation_accepted_background, R.color.invitation_accepted_text_color),
+    Declined(R.color.kamleon_dark_grey_05, R.color.kamleon_dark_grey)
+}
+
 @Composable
-private fun Pill(text: String, modifier: Modifier = Modifier) {
+private fun Pill(text: String, style: PillStyle, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = kamleonCaption(),
-        color = colorResource(R.color.kamleon_dark_grey),
+        color = colorResource(style.text),
         modifier = modifier
-            .background(colorResource(R.color.kamleon_dark_grey_05), RoundedCornerShape(50))
+            .background(colorResource(style.background), RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     )
 }

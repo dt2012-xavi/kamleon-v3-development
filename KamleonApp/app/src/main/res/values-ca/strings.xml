@@ -296,6 +296,7 @@
         <item quantity="many">Caduca d’aquí a %d dies</item>
         <item quantity="other">Caduca d’aquí a %d dies</item>
     </plurals>
+    <string name="invitation_pending">Pendent</string>
     <string name="invitation_expired">Caducada</string>
     <string name="invitation_accepted">Acceptada</string>
     <string name="invitation_declined_state">Rebutjada</string>
