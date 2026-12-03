@@ -4,6 +4,7 @@ import androidx.compose.ui.platform.LocalResources
 import com.dynatech2012.kamleonuserapp.views.lockedWhile
 import com.dynatech2012.kamleonuserapp.views.matchScreenStatusBar
 import android.graphics.Color
+import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -90,7 +91,7 @@ private const val WHEEL_OFFSET = 2
 /**
  * The frame every Settings sheet shares: the light rounded surface, the handle, the [title], the
  * sheet's [content] and Save. Save is off unless [saveEnabled] and turns into a spinner while
- * [saving]. A form sheet passes [onClose] to get the close (X) at the top right, off while saving
+ * [saving]. A form sheet passes [onClose] to get the close (X) at the top left, off while saving
  * (the sheet decides whether to ask before discarding: [DiscardGuard]).
  */
 @Composable
@@ -118,7 +119,7 @@ fun SettingsSheetFrame(
 
 /**
  * The light rounded surface of a Settings sheet with its handle and [title], above [content]. With
- * [onClose] it has a close (X) at the top right, aligned with the title, which stays centred and
+ * [onClose] it has a close (X) at the top left, aligned with the title, which stays centred and
  * keeps its height (as on iOS).
  */
 @Composable
@@ -161,8 +162,8 @@ fun SettingsSheetSurface(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .offset(x = 12.dp)
+                            .align(Alignment.CenterStart)
+                            .offset(x = (-12).dp)
                             .requiredSize(44.dp)
                             .clickable(
                                 enabled = closeEnabled,
@@ -202,6 +203,11 @@ fun ProfileFieldSheetContent(
 ) {
     var pending by remember { mutableStateOf<Map<String, Any>?>(null) }
     val save = { pending?.let(onSave); Unit }
+    // The name and the PIN say for themselves when something was typed, saveable or not. In the
+    // other sheets a change is what could be saved.
+    if (field != ProfileField.NAME && field != ProfileField.PIN) {
+        LaunchedEffect(pending) { onTypedChange(pending != null) }
+    }
     SettingsSheetFrame(
         title = stringResource(field.title()),
         saveEnabled = pending != null,
@@ -212,7 +218,7 @@ fun ProfileFieldSheetContent(
         // Wheels and options are not text fields: they are held still while the save runs.
         Box(Modifier.lockedWhile(saving)) {
             when (field) {
-                ProfileField.NAME -> NameEditor(user, enabled = !saving, onChange = { pending = it }, onDone = save)
+                ProfileField.NAME -> NameEditor(user, enabled = !saving, onChange = { pending = it }, onDone = save, onTypedChange = onTypedChange)
                 ProfileField.GENDER -> GenderEditor(user, onChange = { pending = it })
                 ProfileField.BIRTH -> BirthEditor(user, onChange = { pending = it })
                 ProfileField.HEIGHT -> HeightEditor(user, onChange = { pending = it })
@@ -234,7 +240,13 @@ private fun ProfileField.title() = when (this) {
 
 /** Name and surname; each must have something besides spaces. Done on the keyboard saves. */
 @Composable
-private fun NameEditor(user: CustomUser, enabled: Boolean, onChange: (Map<String, Any>?) -> Unit, onDone: () -> Unit) {
+private fun NameEditor(
+    user: CustomUser,
+    enabled: Boolean,
+    onChange: (Map<String, Any>?) -> Unit,
+    onDone: () -> Unit,
+    onTypedChange: (Boolean) -> Unit
+) {
     var name by rememberSaveable { mutableStateOf(user.name) }
     var surname by rememberSaveable { mutableStateOf(user.lastName) }
     val focus = remember { FocusRequester() }
@@ -243,10 +255,10 @@ private fun NameEditor(user: CustomUser, enabled: Boolean, onChange: (Map<String
         val n = name.trim()
         val s = surname.trim()
         val changed = n != user.name.trim() || s != user.lastName.trim()
+        onTypedChange(changed)
         onChange(if (n.isNotEmpty() && s.isNotEmpty() && changed) mapOf("name" to n, "lastName" to s) else null)
     }
     Column(Modifier.fillMaxWidth()) {
-        FieldLabel(stringResource(R.string.setting_label_name))
         KamleonTextField(
             value = name,
             onValueChange = { name = it },
@@ -258,7 +270,6 @@ private fun NameEditor(user: CustomUser, enabled: Boolean, onChange: (Map<String
             testTag = "profile_sheet_name"
         )
         Spacer(Modifier.height(16.dp))
-        FieldLabel(stringResource(R.string.setting_label_surname))
         KamleonTextField(
             value = surname,
             onValueChange = { surname = it },
@@ -329,17 +340,6 @@ private fun PinEditor(
             testTag = "profile_sheet_pin_confirm"
         )
     }
-}
-
-/** The small label above a field in a Settings sheet. */
-@Composable
-internal fun FieldLabel(text: String) {
-    Text(
-        text = text,
-        style = kamleonCaption(),
-        color = colorResource(R.color.kamleon_secondary_grey_70),
-        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-    )
 }
 
 /** The four options, the chosen one with a check. */
@@ -478,8 +478,7 @@ class ProfileFieldSheet : BottomSheetDialogFragment() {
     private var saving by mutableStateOf(false)
     private val guard = DiscardGuard(this)
 
-    /** The form sheets that have the close (X), the same as on iOS: so far, the PIN. */
-    private val closeable get() = field == ProfileField.PIN
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog = guard.createDialog()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         ComposeView(requireContext()).apply {
@@ -492,10 +491,11 @@ class ProfileFieldSheet : BottomSheetDialogFragment() {
                     opened?.let {
                         ProfileFieldSheetContent(
                             field, it, saving, ::save,
-                            onClose = if (closeable) guard::close else null,
+                            onClose = guard::close,
                             onTypedChange = { typed -> guard.hasChanges = typed }
                         )
                     }
+                    if (guard.asking) DiscardDialog(guard::discard, guard::keepEditing)
                 }
             }
         }

@@ -154,7 +154,6 @@
     <string name="setting_logging_out">Logging out…</string>
 
     <string name="setting_label_acc_data">SIGN-IN &amp; SECURITY</string>
-    <string name="setting_label_surname">SURNAME</string>
     <string name="setting_label_name">NAME</string>
     <string name="setting_label_email">EMAIL</string>
     <string name="setting_label_password">PASSWORD</string>

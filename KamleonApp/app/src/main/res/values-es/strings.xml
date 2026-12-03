@@ -144,7 +144,6 @@
     <string name="setting_logging_out">Cerrando sesión…</string>
 
     <string name="setting_label_acc_data">ACCESO Y SEGURIDAD</string>
-    <string name="setting_label_surname">APELLIDOS</string>
     <string name="setting_label_name">NOMBRE</string>
     <string name="setting_label_email">EMAIL</string>
     <string name="setting_label_password">CONTRASEÑA</string>

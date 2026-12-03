@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.views.settings
 
+import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -53,6 +54,8 @@ class PasswordSheet : BottomSheetDialogFragment() {
     private var sendingReset by mutableStateOf(false)
     private val guard = DiscardGuard(this)
 
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog = guard.createDialog()
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -87,6 +90,7 @@ class PasswordSheet : BottomSheetDialogFragment() {
                         onForgotPassword = ::confirmReset,
                         onClose = guard::close
                     )
+                    if (guard.asking) DiscardDialog(guard::discard, guard::keepEditing)
                 }
             }
         }

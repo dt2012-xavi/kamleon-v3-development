@@ -144,7 +144,6 @@
     <string name="setting_logging_out">S’està tancant la sessió…</string>
 
     <string name="setting_label_acc_data">ACCÉS I SEGURETAT</string>
-    <string name="setting_label_surname">COGNOMS</string>
     <string name="setting_label_name">NOM</string>
     <string name="setting_label_email">CORREU</string>
     <string name="setting_label_password">CONTRASENYA</string>
