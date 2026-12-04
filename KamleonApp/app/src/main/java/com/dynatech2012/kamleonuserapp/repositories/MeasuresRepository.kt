@@ -215,13 +215,14 @@ class MeasuresRepository(
 
     /**
      * Of the [periods] just read, those the server has had time to count: since their newest sample, and
-     * since the app got it ([seen]).
+     * since the app got it ([seen]). An arrival noted later than now comes from a clock that was ahead and
+     * has been set right: waiting for it would last as long as the error.
      */
     private fun <T> settled(periods: Set<T>, seen: Map<T, Long>, periodOf: (MeasureData) -> T): Set<T> {
         val newest = cached().groupBy(periodOf).mapValues { (_, samples) -> samples.maxOf { it.analysisDate } }
         val time = now()
         return periods.filterTo(HashSet()) { period ->
-            listOfNotNull(newest[period], seen[period]).maxOrNull()?.let { isSettled(it, time) } ?: true
+            listOfNotNull(newest[period], seen[period]?.takeIf { it <= time }).maxOrNull()?.let { isSettled(it, time) } ?: true
         }
     }
 

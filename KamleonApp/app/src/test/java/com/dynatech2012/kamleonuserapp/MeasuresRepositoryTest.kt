@@ -135,6 +135,20 @@ class MeasuresRepositoryTest {
         assertTrue(pending.daysSeen().isEmpty())
     }
 
+    /** The phone's clock was ahead when the sample arrived and has been set right since. */
+    @Test fun anArrivalNotedInTheFutureDoesNotHoldTheAverage() = runTest {
+        val day = today.minusDays(2)
+        server.server = listOf(millisOf(day))
+        averages.known = setOf(day)
+        val right = clock
+        clock = right + 2 * 24 * 60 * 60 * 1000L
+        val repository = repository()
+        repository.load()
+        clock = right
+        repository.getUserDailyAverages("user", repository.sessionEpoch())
+        assertTrue(pending.days().isEmpty())
+    }
+
     @Test fun anOldSampleThatArrivesIsNotNotedAsSeen() = runTest {
         server.server = listOf(millisOf(longAgo))
         repository().load()
