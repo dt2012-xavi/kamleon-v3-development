@@ -1,7 +1,7 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.bestEffort
 import com.dynatech2012.kamleonuserapp.diagnostics.parseReporting
-import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.CENTERS_COLLECTION
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.INVITATIONS_COLLECTION
@@ -108,11 +108,11 @@ class InvitationsDataSource @Inject constructor(
     /** Marks these pending invitations as seen, so they no longer show the dot. */
     suspend fun markRead(ids: List<String>) {
         if (ids.isEmpty()) return
-        runCatching {
+        bestEffort(Operation.InvitationsMarkRead) {
             val batch = db.batch()
             ids.forEach { batch.update(db.collection(INVITATIONS_COLLECTION).document(it), "uiStatus", "read") }
             batch.commit().await()
-        }.onFailure { Diagnostics.failure(Operation.InvitationsMarkRead, it) }
+        }
     }
 
     /** Hides an expired invitation of this user. */
@@ -128,7 +128,7 @@ class InvitationsDataSource @Inject constructor(
     }
 
     private suspend fun removeOtherTeamRoles(accepted: InvitationRecord, userEmail: String) {
-        runCatching {
+        bestEffort(Operation.InvitationsCleanRoles) {
             db.collection(INVITATIONS_COLLECTION)
                 .whereEqualTo("email", userEmail)
                 .whereEqualTo("teamID", accepted.teamID)
@@ -137,26 +137,26 @@ class InvitationsDataSource @Inject constructor(
                 .whereNotEqualTo("userRole", accepted.userRole)
                 .get().await()
                 .documents.forEach { it.reference.delete().await() }
-        }.onFailure { Diagnostics.failure(Operation.InvitationsCleanRoles, it) }
+        }
     }
 
     private suspend fun rebuildMember(userRef: com.google.firebase.firestore.DocumentReference) {
-        runCatching {
-            val data = userRef.get().await().data ?: return
+        bestEffort(Operation.InvitationsRebuildMember) {
+            val data = userRef.get().await().data ?: return@bestEffort
             userRef.update("member", InvitationRules.memberOf(data)).await()
-        }.onFailure { Diagnostics.failure(Operation.InvitationsRebuildMember, it) }
+        }
     }
 
     private suspend fun loadName(collection: String, id: String) {
         if (id.isBlank() || names.containsKey(key(collection, id))) return
         // A document the user cannot read (or that no longer exists) just has no name.
-        runCatching {
+        bestEffort(Operation.InvitationsName) {
             val doc = db.collection(collection).document(id).get().await()
             val name = if (collection == USERS_COLLECTION) {
                 listOf(doc.getString("name"), doc.getString("lastName")).filterNot { it.isNullOrBlank() }.joinToString(" ")
             } else doc.getString("name").orEmpty()
             if (name.isNotBlank()) names[key(collection, id)] = name.trim()
-        }.onFailure { Diagnostics.failure(Operation.InvitationsName, it) }
+        }
     }
 
     private fun key(collection: String, id: String) = "$collection/$id"

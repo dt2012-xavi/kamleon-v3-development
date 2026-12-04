@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.diagnostics
 
+import java.util.concurrent.ExecutionException
+import androidx.camera.core.CameraControl
 import com.dynatech2012.kamleonuserapp.repositories.MissingAverageException
 import com.dynatech2012.kamleonuserapp.models.InvitationException
 import com.dynatech2012.kamleonuserapp.network.NetworkUnavailableException
@@ -25,6 +27,9 @@ enum class Reporting { RECORD, TRAIL_ONLY, IGNORE }
  */
 internal fun reportingOf(operation: Operation, error: Throwable, online: Boolean): Reporting = when {
     error is CancellationException -> Reporting.IGNORE
+    // CameraX fails a torch request that another one, or the camera closing, replaced.
+    error is CameraControl.OperationCanceledException ||
+        (error is ExecutionException && error.cause is CameraControl.OperationCanceledException) -> Reporting.IGNORE
     // Not a failure; the averages note how many were missing, once for the batch.
     error is MissingAverageException -> Reporting.IGNORE
     error is NetworkUnavailableException -> Reporting.TRAIL_ONLY
