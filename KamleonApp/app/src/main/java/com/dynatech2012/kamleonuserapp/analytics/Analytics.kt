@@ -1,5 +1,9 @@
 package com.dynatech2012.kamleonuserapp.analytics
 
+import com.dynatech2012.kamleonuserapp.diagnostics.screenNameOf
+import com.dynatech2012.kamleonuserapp.diagnostics.DiagKey
+import com.dynatech2012.kamleonuserapp.diagnostics.trailPropsOf
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -30,6 +34,9 @@ object Analytics {
     @Volatile
     private var excluded = false
     private var profileSignature: String? = null
+
+    /** Copies every event to the trail of the crash reports, whether or not Mixpanel is on. */
+    internal var trail: (String, Map<String, Any>) -> Unit = { name, props -> Diagnostics.trail(name, trailPropsOf(props)) }
 
     val screens = ScreenTracker()
     private val drawer = DrawerSession(::nowMs)
@@ -91,6 +98,7 @@ object Analytics {
 
     fun track(name: String, props: Map<String, Any> = emptyMap()) {
         if (excluded) return
+        trail(name, props)
         sender?.track(name, props + AnalyticsProps.localTimeProps(Calendar.getInstance()))
     }
 
@@ -192,6 +200,7 @@ object Analytics {
     // ---- Screens and panels ----
 
     fun screen(screen: AppScreen) {
+        Diagnostics.key(DiagKey.Screen, screenNameOf(screen.section, screen.view))
         screens.enter(screen)?.let { track(AnalyticsEvents.PAGE_VIEWED, it) }
     }
 

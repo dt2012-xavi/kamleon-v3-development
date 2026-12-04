@@ -6,7 +6,7 @@ import androidx.room.TypeConverters
 import com.dynatech2012.kamleonuserapp.database.AverageDailyMeasureData
 import com.dynatech2012.kamleonuserapp.models.IntVectorTypeConverter
 
-@Database(entities = [AverageDailyMeasureData::class], version = 2)
+@Database(entities = [AverageDailyMeasureData::class], version = 3)
 abstract class AverageDailyMeasureDatabase : RoomDatabase() {
     abstract fun averageDailyMeasureDao(): AverageDailyMeasureDataDao
 }

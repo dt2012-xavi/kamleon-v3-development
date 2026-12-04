@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.views
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import androidx.core.view.WindowCompat
 import android.content.Intent
 import android.graphics.Color
@@ -358,6 +359,7 @@ class KamleonSheet : BottomSheetDialogFragment() {
     private fun report(result: SheetResult): Boolean {
         if (delivered) return false
         delivered = true
+        Diagnostics.trail("sheet $requestKey ${result.name}")
         parentFragmentManager.setFragmentResult(requestKey, Bundle().apply { putString(RESULT, result.name) })
         return true
     }
@@ -385,6 +387,7 @@ fun FragmentManager.showKamleonSheet(requestKey: String, spec: SheetSpec) {
     // findFragmentByTag misses a sheet whose transaction has not run yet, so those are tracked too.
     if (findFragmentByTag(tag) != null || !PendingSheets.claim(this, tag)) return
     val sheet = KamleonSheet().apply { arguments = spec.toBundle(requestKey) }
+    Diagnostics.trail("sheet $requestKey shown")
     // Allow state loss: sheets are shown from LiveData callbacks that can arrive after onStop.
     beginTransaction().add(sheet, tag).commitAllowingStateLoss()
 }

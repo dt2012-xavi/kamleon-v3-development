@@ -17,4 +17,4 @@ Android source of truth: `viewmodels/ErrorCode.kt` (pinned by `ErrorCodeTest`).
 | 104 | Account deleted or its credentials invalidated | "Your session has ended", at startup or while using the app | Check whether the account still exists |
 | 110 | Server answered but the account could not be loaded (not network) | "Something went wrong" at startup, with Retry and Log out | Look at the Crashlytics `error_code` key and the logs |
 
-Android also records the code as the Crashlytics custom key `error_code`.
+Android also records the code as the Crashlytics custom key `error_code`, and the failure itself as a handled error ([crash-reporting.md](crash-reporting.md)).

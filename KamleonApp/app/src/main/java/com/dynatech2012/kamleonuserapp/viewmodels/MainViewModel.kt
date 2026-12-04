@@ -134,10 +134,9 @@ class MainViewModel @Inject constructor(
 
     fun logout() {
         viewModelScope.launch(Dispatchers.IO) {
-            sessionCleaner.clearLocalData()
             // Synchronous: there is no session left once it returns, so the screen is told only
             // after the sign-out and can never open the startup check while still signed in.
-            userRepository.logout()
+            sessionCleaner.clearLocalData { userRepository.logout() }
             watcher.reset()
             logoutStatus.postValue(true)
         }
@@ -214,6 +213,8 @@ class MainViewModel @Inject constructor(
 
     private suspend fun loadUserMeasures() {
         DebugLog.d(TAG) { "will try to get measures from DB and from FS" }
+        // A logout while this runs must not let it save what it loads.
+        val epoch = measuresRepository.sessionEpoch()
         val measuresLoaded = ArrayList<MeasureData>()
         val dailyLoaded = ArrayList<AverageDailyMeasureData>()
         val monthlyLoaded = ArrayList<AverageMonthlyMeasureData>()
@@ -234,18 +235,15 @@ class MainViewModel @Inject constructor(
             }
         }
         val responseMeasuresFS =
-            measuresRepository.getUserMeasuresFromFS(userRepository.uuid)//.collect { meas ->
+            measuresRepository.getUserMeasuresFromFS(userRepository.uuid, epoch)//.collect { meas ->
         if (responseMeasuresFS.isSuccess && responseMeasuresFS.dataValue != null) {
-            DebugLog.d(TAG) { "got measures from FS success size: ${responseMeasuresFS.dataValue?.size}" }
-            responseMeasuresFS.dataValue?.let { measuresFB ->
-                measuresLoaded.addAll(measuresFB)
+            DebugLog.d(TAG) { "got measures from FS: ${responseMeasuresFS.dataValue?.all?.size}" }
+            responseMeasuresFS.dataValue?.let { merged ->
+                measuresLoaded.clear()
+                measuresLoaded.addAll(merged.all)
                 _measures.postValue(measuresLoaded)
-                if (measuresFB.size > 0) {
-                    DebugLog.d(TAG) { "got measures from FS not empty" }
-                    _lastMeasure.postValue(measuresFB[0])
-                } else {
-                    DebugLog.d(TAG) { "got measures from FS EMPTY" }
-                }
+                // The newest of all: a sample read late can be older than what is on screen.
+                if (merged.fresh.isNotEmpty()) _lastMeasure.postValue(merged.all.first())
             }
         }
         // Only matters while nothing is shown: Home ignores it once it has a sample on screen.
@@ -275,7 +273,7 @@ class MainViewModel @Inject constructor(
             }
         }
         val avDay =
-            measuresRepository.getUserDailyAverages(userRepository.uuid)//.collect { avDay ->
+            measuresRepository.getUserDailyAverages(userRepository.uuid, epoch)//.collect { avDay ->
         if (avDay.isSuccess && avDay.dataValue != null) {
             DebugLog.d(TAG) { "got measures daily finally 2" }
             avDay.dataValue?.let { dailyMeasures ->
@@ -284,7 +282,7 @@ class MainViewModel @Inject constructor(
             }
         }
         val avMon =
-            measuresRepository.getUserMonthlyAverages(userRepository.uuid)//.collect { avMon ->
+            measuresRepository.getUserMonthlyAverages(userRepository.uuid, epoch)//.collect { avMon ->
         if (avMon.isSuccess && avMon.dataValue != null) {
             DebugLog.d(TAG) { "got measures monthly finally 2" }
             avMon.dataValue?.let { monthlyMeasures ->

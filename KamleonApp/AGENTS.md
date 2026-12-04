@@ -46,7 +46,7 @@ Notas:
 - `app/build.gradle`: configuracion principal de Android, version (`versionCode`/`versionName`), flavors, firma y lint.
 - `app/lint-baseline.xml`: deuda de lint existente. Corrige los avisos nuevos en lugar de regenerarla para ocultarlos.
 - `app/src/main/AndroidManifest.xml`: permisos, `InitActivity`, `MainActivity`, app links `/scan`, `FileProvider` y `NotificationService`.
-- `docs/runbooks/`: build y manifest, release, logging, componentes Compose, codigos de error, CI de GitLab y politica de contrasenas.
+- `docs/runbooks/`: build y manifest, release, logging, informes de errores, componentes Compose, codigos de error, CI de GitLab y politica de contrasenas.
 - `app/src/main/java/com/dynatech2012/kamleonuserapp/base`: `BaseActivity` y `BaseFragment` con ViewBinding e inicializacion `initView()`/`initEvent()`.
 - `app/src/main/java/com/dynatech2012/kamleonuserapp/activities`: arranque, deep links y flujo principal.
 - `app/src/main/java/com/dynatech2012/kamleonuserapp/fragments`: pantallas principales. Cada `XxxFragment` aloja su `XxxScreen` Compose.
@@ -94,6 +94,7 @@ Cuando cambies URLs legales, app links, Firebase o constantes de entorno, revisa
 - `MeasuresRepository` sincroniza medidas desde Room y Firebase.
 - Room tiene tres bases separadas: `MeasureDatabase`, `AverageDailyMeasureDatabase`, `AverageMonthlyMeasureDatabase`.
 - Si cambias entidades Room, incrementa versiones y define migraciones si hace falta; no uses cambios destructivos sin confirmar.
+- Errores: `diagnostics/Diagnostics` es la unica via a Crashlytics. Todo fallo capturado se informa con su `Operation`; las llamadas remotas pasan por `NetworkGate`, que lo hace solo. Sin Google Analytics. Ver `docs/runbooks/crash-reporting.md`.
 - Logs con Timber, solo en builds debug. No loguees credenciales, tokens, PINs, emails, identificadores ni payloads medicos. Ver `docs/runbooks/android-logging.md`.
 
 ## Analitica (Mixpanel)

@@ -1,5 +1,11 @@
 package com.dynatech2012.kamleonuserapp.di
 
+import com.dynatech2012.kamleonuserapp.repositories.SessionData
+import com.dynatech2012.kamleonuserapp.repositories.PrefsPendingAverages
+import com.dynatech2012.kamleonuserapp.repositories.PendingAverages
+import com.dynatech2012.kamleonuserapp.database.AVERAGE_DAILY_MIGRATION_2_3
+import com.dynatech2012.kamleonuserapp.repositories.PrefsRetryMark
+import com.dynatech2012.kamleonuserapp.repositories.RetryMark
 import android.content.Context
 import androidx.room.Room
 import coil.ImageLoader
@@ -73,7 +79,15 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun measuresRepositoryProvider(databaseDataSource: DatabaseDataSource, firestoreDataSource: FirestoreDataSource, realtimeRepository: RealtimeDataSource): MeasuresRepository = MeasuresRepository(databaseDataSource, firestoreDataSource, realtimeRepository)
+    fun measuresRepositoryProvider(databaseDataSource: DatabaseDataSource, firestoreDataSource: FirestoreDataSource, realtimeRepository: RealtimeDataSource, retryMark: RetryMark, pendingAverages: PendingAverages, sessionData: SessionData): MeasuresRepository = MeasuresRepository(databaseDataSource, firestoreDataSource, realtimeRepository, retryMark, pendingAverages, sessionData)
+
+    @Provides
+    @Singleton
+    fun retryMarkProvider(@ApplicationContext appContext: Context): RetryMark = PrefsRetryMark(appContext)
+
+    @Provides
+    @Singleton
+    fun pendingAveragesProvider(@ApplicationContext appContext: Context): PendingAverages = PrefsPendingAverages(appContext)
     @Provides
     @Singleton
     fun databaseDataSourceProvider(measureDataDao: MeasureDataDao, dailyMeasureDataDao: AverageDailyMeasureDataDao, monthlyMeasureDataDao: AverageMonthlyMeasureDataDao): DatabaseDataSource = DatabaseDataSource(measureDataDao, dailyMeasureDataDao, monthlyMeasureDataDao)
@@ -113,6 +127,7 @@ object AppModule {
             AverageDailyMeasureDatabase::class.java,
             "AverageDailyReader"
         )
+            .addMigrations(AVERAGE_DAILY_MIGRATION_2_3)
             .build()
 
     @Singleton

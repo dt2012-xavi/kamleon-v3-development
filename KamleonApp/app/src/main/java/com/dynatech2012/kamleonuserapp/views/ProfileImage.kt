@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.views
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import coil.annotation.ExperimentalCoilApi
 import android.view.View
 import android.widget.ImageView
@@ -34,7 +36,8 @@ internal fun ImageView.showProfileImage(url: String?, loader: ImageLoader) {
                 DebugLog.d(TAG) { "Profile image loaded" }
                 visibility = View.VISIBLE
             },
-            onError = { _, result -> DebugLog.d(TAG) { "Profile image not loaded: ${result.throwable.javaClass.simpleName}" } }
+            // Only the failure: the address of the photo names the account.
+            onError = { _, result -> Diagnostics.failure(Operation.PhotoLoad, result.throwable) }
         )
     }
 }

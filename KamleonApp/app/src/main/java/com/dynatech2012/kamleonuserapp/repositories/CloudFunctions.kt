@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import timber.log.Timber
 import com.dynatech2012.kamleonuserapp.constants.Constants
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants
@@ -33,22 +34,24 @@ class CloudFunctions(
      * user: success only means the call went through.
      */
     suspend fun resetPwd(email: String): ResponseNullable<Nothing> =
-        callEmailFunction("sendPasswordEmailV2", hashMapOf("email" to email, "locale" to emailLocale()))
+        callEmailFunction(Operation.EmailPasswordReset, "sendPasswordEmailV2", hashMapOf("email" to email, "locale" to emailLocale()))
 
     suspend fun sendVerificationEmail(
         userId: String,
         email: String,
         username: String
     ): ResponseNullable<Nothing> = callEmailFunction(
+        Operation.EmailVerification,
         "sendEmailVerifyEmailV2",
         hashMapOf("id" to userId, "email" to email, "userName" to username, "locale" to emailLocale())
     )
 
     /** A function that sends an email: an action, done when the call does not fail. */
     private suspend fun callEmailFunction(
+        operation: Operation,
         name: String,
         body: HashMap<String, String>
-    ): ResponseNullable<Nothing> = gate.safeCallNullable(CallKind.Action) {
+    ): ResponseNullable<Nothing> = gate.safeCallNullable(operation, CallKind.Action) {
         functions.getHttpsCallable(name).call(body).await()
         Timber.d("Email function %s answered", name)
     }

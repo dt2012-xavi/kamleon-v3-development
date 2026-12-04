@@ -1,5 +1,10 @@
 package com.dynatech2012.kamleonuserapp.activities
 
+import com.dynatech2012.kamleonuserapp.utils.PendingPhoto
+import com.dynatech2012.kamleonuserapp.diagnostics.Problem
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.leaveTrail
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.viewmodels.ScanLinkState
 import com.dynatech2012.kamleonuserapp.fragments.TabFragment
 import android.Manifest
@@ -49,8 +54,14 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
     private val viewModel: MainViewModel by viewModels()
     private val qrViewModel: QrViewModel by viewModels()
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingPhoto.save(outState)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingPhoto.restore(savedInstanceState)
         openInstances++
         if (savedInstanceState == null) handleIntent(intent)
         initObservers()
@@ -118,6 +129,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
     override fun setBinding(): ActivityMainBinding = ActivityMainBinding.inflate(layoutInflater)
 
     override fun initView() {
+        (supportFragmentManager.findFragmentById(com.dynatech2012.kamleonuserapp.R.id.nav_host_fragment_main) as NavHostFragment)
+            .navController.leaveTrail(resources)
         setupSystemBarInsets()
         // Android's photo picker: no storage permission, and the photos screen people expect.
         val galleryLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -210,7 +223,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
 
     }
 
-    private lateinit var currentImageUri: Uri
+    private val pendingPhoto = PendingPhoto()
 
     private fun takePicture() {
         val root = File(
@@ -224,7 +237,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
         }
         val fname = "img_${System.currentTimeMillis()}.jpg"
         val sdImageMainDirectory = File(root, fname)
-        currentImageUri = FileProvider.getUriForFile(
+        pendingPhoto.uri = FileProvider.getUriForFile(
             this,
             "$packageName.fileprovider",
             sdImageMainDirectory
@@ -234,9 +247,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
 
     private val takePicture =
         registerForActivityResult(ActivityResultContracts.TakePicture()) { success: Boolean ->
+            Diagnostics.trail("photo.camera_result", mapOf("success" to success))
             if (success) {
                 // The image was saved into the given Uri -> do something with it
-                viewModel.setImageUri(currentImageUri)
+                pendingPhoto.uri?.let(viewModel::setImageUri)
+                    ?: Diagnostics.problem(Operation.PhotoPrepare, Problem.UNAVAILABLE)
             }
         }
 
@@ -244,9 +259,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { isGranted: Boolean ->
+            Diagnostics.trail("permission.camera", mapOf("granted" to isGranted))
             if (isGranted) {
                 DebugLog.i("Permission: ") { "Granted" }
-                takePicture.launch(currentImageUri)
+                pendingPhoto.uri?.let(takePicture::launch)
             } else {
                 DebugLog.i("Permission: ") { "Denied" }
             }
@@ -258,7 +274,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
                 this,
                 Manifest.permission.CAMERA
             ) == PackageManager.PERMISSION_GRANTED -> {
-                takePicture.launch(currentImageUri)
+                pendingPhoto.uri?.let(takePicture::launch)
                 return
             }
 
@@ -295,7 +311,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
     private val requestNotificationPermissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
-        ) { _: Boolean ->
+        ) { granted: Boolean ->
+            Diagnostics.trail("permission.notifications", mapOf("granted" to granted))
             savePreferencesUserAskerForPermission()
         }
 

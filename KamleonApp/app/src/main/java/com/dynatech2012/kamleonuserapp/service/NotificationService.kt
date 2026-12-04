@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.service
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -39,10 +40,15 @@ class NotificationService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
-        DebugLog.d(TAG) { "FCM message received" }
+        Diagnostics.trail("push received", mapOf("withAlert" to (remoteMessage.data[NOTIFICATION_KEY_TITLE] != null)))
         if (remoteMessage.data[NOTIFICATION_KEY_TITLE] != null) showNewMeasure()
         // The open app reloads the measures.
         LocalBroadcastManager.getInstance(this).sendBroadcast(Intent(PUSH_NOTIFICATION))
+    }
+
+    override fun onDeletedMessages() {
+        super.onDeletedMessages()
+        Diagnostics.trail("push deleted by the server")
     }
 
     private fun showNewMeasure() {

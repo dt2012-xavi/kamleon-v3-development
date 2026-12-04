@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.activities
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
+import com.dynatech2012.kamleonuserapp.diagnostics.leaveTrail
 import com.google.firebase.auth.FirebaseAuth
 import com.dynatech2012.kamleonuserapp.analytics.Analytics
 import com.dynatech2012.kamleonuserapp.analytics.AuthFlowTracker
@@ -53,6 +55,7 @@ class InitActivity : BaseActivity<ActivityInitBinding>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        navController.leaveTrail(resources)
         resetRestoredFlow = savedInstanceState != null && !viewModel.appInitializationStarted &&
             navController.currentDestination?.id != R.id.splashFragment
         // On a restore the scan is already in the saved state with its original time; reading the
@@ -108,6 +111,10 @@ class InitActivity : BaseActivity<ActivityInitBinding>() {
 
     /** A QR attempt starts with every /scan link the phone's camera opens. */
     private fun trackCameraLink(scan: ScanLinkIntent) {
+        Diagnostics.trail(
+            "link.scan",
+            mapOf("valid" to (scan is ScanLinkIntent.Valid), "signedIn" to (FirebaseAuth.getInstance().currentUser != null))
+        )
         Analytics.qr?.cameraLinkOpened(
             valid = scan is ScanLinkIntent.Valid,
             signedIn = FirebaseAuth.getInstance().currentUser != null

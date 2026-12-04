@@ -66,12 +66,12 @@ data class AverageDailyMeasureData (
         day: Int,
         timestamp: Long
     ) : this(
-        year.toString() + month.toString() + day.toString(),
+        dailyAverageId(year, month, day),
         averageScore, colorChart, maxScore, minScore, num, usg, volume, year, month, day, timestamp, msCond) {
     }
 
     constructor(dataSnapshot: DataSnapshot, year: Int, month: Int, day: Int) : this(
-        year.toString() + month.toString() + day.toString(),
+        dailyAverageId(year, month, day),
         dataSnapshot.child("averageScore").value.toString().toDouble(),
         dataSnapshot.child("colorChart").value.toString().toFloat(),
         dataSnapshot.child("maxScore").value.toString().toInt(),

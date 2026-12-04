@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.views.settings
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -46,6 +47,7 @@ fun Context.contactSupport(): Boolean {
         startActivity(intent)
         true
     } catch (e: ActivityNotFoundException) {
+        Diagnostics.trail("link.no_mail")
         false
     }
 }
@@ -66,6 +68,7 @@ fun Context.openInAppBrowser(url: String): Boolean {
         tab.launchUrl(this, url.toUri())
         true
     } catch (e: ActivityNotFoundException) {
+        Diagnostics.trail("link.no_browser")
         false
     }
 }

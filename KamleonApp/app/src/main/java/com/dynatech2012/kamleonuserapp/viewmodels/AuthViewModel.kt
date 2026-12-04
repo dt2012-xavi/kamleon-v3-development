@@ -1,7 +1,9 @@
 package com.dynatech2012.kamleonuserapp.viewmodels
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
+import com.dynatech2012.kamleonuserapp.diagnostics.DiagKey
 import android.os.SystemClock
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import android.text.TextUtils
 import timber.log.Timber
 import android.util.Patterns
@@ -63,10 +65,13 @@ class AuthViewModel @Inject constructor(
     internal var loginErrorCode: ErrorCode? = null
         private set
 
-    private fun report(code: ErrorCode, e: Throwable) {
+    /** [record] false when the failed call was already reported, by the gate or as an ended session. */
+    private fun report(code: ErrorCode, e: Throwable, record: Boolean = false) {
         // Only the code and the kind of failure: no account data.
         Timber.w("Error %s (%s)", code.label, e.javaClass.simpleName)
-        FirebaseCrashlytics.getInstance().setCustomKey("error_code", code.label)
+        Diagnostics.key(DiagKey.ErrorCode, code.label)
+        Diagnostics.trail("session ${code.label}")
+        if (record) Diagnostics.failure(Operation.SessionStartup, e)
     }
     @Volatile
     var recoveringProfile = false
@@ -369,7 +374,8 @@ class AuthViewModel @Inject constructor(
                 if (kind == AuthErrorKind.UserDisabled) {
                     errorCodeOf(authResult.error!!).also { code ->
                         loginErrorCode = code
-                        report(code, authResult.error!!)
+                        // The gate only leaves a trail of a refused sign-in; this one support has to see.
+                        report(code, authResult.error!!, record = true)
                     }
                 }
                 _uiState.postValue(loginStateFor(kind))
@@ -433,8 +439,7 @@ class AuthViewModel @Inject constructor(
     fun logOut(restartStartupCheck: Boolean = false) {
         _uiState.value = 1
         viewModelScope.launch(Dispatchers.IO) {
-            sessionCleaner.clearLocalData()
-            authRepo.signOutSuspend()
+            sessionCleaner.clearLocalData { authRepo.signOutSuspend() }
             sessionWatcher.reset()
             fName = ""
             lName = ""
@@ -459,7 +464,7 @@ class AuthViewModel @Inject constructor(
             guardedStartup { runStartupCheck(request, trustMonitor) }.onFailure { e ->
                 // Something nobody planned for: offer Retry and Log out instead of an endless splash.
                 if (request == startupCheck) {
-                    startupErrorCode = ErrorCode.ServerError.also { report(it, e) }
+                    startupErrorCode = ErrorCode.ServerError.also { report(it, e, record = true) }
                     continueOffline = false
                     if (emailRecheck) {
                         emailRecheck = false
