@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.diagnostics
 
+import android.annotation.SuppressLint
 import androidx.camera.core.CameraControl
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,8 @@ class CancellationTest {
     @After fun stop() = Diagnostics.resetForTest()
 
     /** A second tap on the torch, or leaving the scanner, cancels the request in flight. */
+    // Only CameraX makes these in the app; the test needs one.
+    @SuppressLint("RestrictedApi")
     @Test fun aReplacedTorchRequestIsNotAFailure() {
         val replaced = CameraControl.OperationCanceledException("replaced")
         Diagnostics.failure(Operation.CameraTorch, replaced)
