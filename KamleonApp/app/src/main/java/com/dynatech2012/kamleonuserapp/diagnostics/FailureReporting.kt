@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.diagnostics
 
+import com.dynatech2012.kamleonuserapp.repositories.MissingAverageException
 import com.dynatech2012.kamleonuserapp.models.InvitationException
 import com.dynatech2012.kamleonuserapp.network.NetworkUnavailableException
 import com.dynatech2012.kamleonuserapp.network.isConnectionProblem
@@ -25,6 +26,7 @@ enum class Reporting { RECORD, TRAIL_ONLY, IGNORE }
 internal fun reportingOf(operation: Operation, error: Throwable, online: Boolean): Reporting = when {
     error is CancellationException -> Reporting.IGNORE
     error is NetworkUnavailableException -> Reporting.TRAIL_ONLY
+    error is MissingAverageException -> Reporting.TRAIL_ONLY
     !online && error is Exception && error.isConnectionProblem() -> Reporting.TRAIL_ONLY
     error is FirebaseAuthInvalidCredentialsException ||
         error is FirebaseAuthUserCollisionException ||

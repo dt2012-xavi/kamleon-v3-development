@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.database.twoDigits
 import com.dynatech2012.kamleonuserapp.diagnostics.Detail
 import com.dynatech2012.kamleonuserapp.diagnostics.Problem
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
@@ -20,7 +21,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
-import java.text.DecimalFormat
 import java.time.LocalDate
 import javax.inject.Inject
 import com.dynatech2012.kamleonuserapp.utils.DebugLog
@@ -60,17 +60,17 @@ class RealtimeDataSource @Inject constructor(
         DebugLog.d(TAG) { "getDaysAverage" }
         if (userId == null) return notSignedIn(Operation.MeasuresDaily)
         val ref = averagesRef.child(userId).child(REALTIME_FOLDER_DAILY)
-        val numberFormat = DecimalFormat("00")
         val results = coroutineScope {
             dayArray.map { dayItem ->
                 async {
                     val year = dayItem.year
                     val monthInt = dayItem.monthValue
                     val dayInt = dayItem.dayOfMonth
-                    val month = numberFormat.format(monthInt)
-                    val day = numberFormat.format(dayInt)
+                    val month = twoDigits(monthInt)
+                    val day = twoDigits(dayInt)
                     val read = gate.safeCall(Operation.MeasuresDaily, CallKind.Read) {
                         val map = ref.child(year.toString()).child(month).child(day).get().await()
+                        if (!map.exists()) throw MissingAverageException()
                         AverageDailyMeasureData(map, year, monthInt, dayInt)
                     }
                     read.dataValue?.let { Result.success(it) }
@@ -92,15 +92,15 @@ class RealtimeDataSource @Inject constructor(
         DebugLog.d(TAG) { "getMonthAverage" }
         if (userId == null) return notSignedIn(Operation.MeasuresMonthly)
         val ref = averagesRef.child(userId).child(REALTIME_FOLDER_MONTHLY)
-        val numberFormat = DecimalFormat("00")
         val results = coroutineScope {
             monthArray.map { monthItem ->
                 async {
                     val year = monthItem.year
                     val monthInt = monthItem.monthValue
-                    val month = numberFormat.format(monthInt)
+                    val month = twoDigits(monthInt)
                     val read = gate.safeCall(Operation.MeasuresMonthly, CallKind.Read) {
                         val map = ref.child(year.toString()).child(month).get().await()
+                        if (!map.exists()) throw MissingAverageException()
                         AverageMonthlyMeasureData(map, year, monthInt)
                     }
                     read.dataValue?.let { Result.success(it) }
@@ -116,18 +116,23 @@ class RealtimeDataSource @Inject constructor(
     }
 }
 
+/** The server has no average for that day or month. */
+class MissingAverageException : Exception("No average")
+
 /**
  * The outcome of reading each day or month on its own: what was read, or the first failure when
  * **every** read failed. A network failure must not look like "no data" (an empty success).
  */
 internal fun <T : Any> averagesResult(operation: Operation, results: List<Result<T>>): Response<ArrayList<T>> {
     val values = results.mapNotNull { it.getOrNull() }
-    val firstFailure = results.firstNotNullOfOrNull { it.exceptionOrNull() }
+    // A day or month with no average is not a failure: there is simply nothing there yet.
+    val failures = results.mapNotNull { it.exceptionOrNull() }.filterNot { it is MissingAverageException }
+    val firstFailure = failures.firstOrNull()
     if (values.isNotEmpty() && firstFailure != null) {
         // The gate already reported each cause; this says that the rest was shown without them.
         Diagnostics.problem(
             operation, Problem.PARTIAL_RESULT,
-            mapOf(Detail.FAILED to results.size - values.size, Detail.TOTAL to results.size)
+            mapOf(Detail.FAILED to failures.size, Detail.TOTAL to results.size)
         )
     }
     return if (values.isEmpty() && firstFailure != null) {

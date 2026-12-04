@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.di
 
+import com.dynatech2012.kamleonuserapp.database.AVERAGE_DAILY_MIGRATION_2_3
 import com.dynatech2012.kamleonuserapp.repositories.PrefsRetryMark
 import com.dynatech2012.kamleonuserapp.repositories.RetryMark
 import android.content.Context
@@ -119,6 +120,7 @@ object AppModule {
             AverageDailyMeasureDatabase::class.java,
             "AverageDailyReader"
         )
+            .addMigrations(AVERAGE_DAILY_MIGRATION_2_3)
             .build()
 
     @Singleton

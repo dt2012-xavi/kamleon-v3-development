@@ -3,6 +3,7 @@ package com.kamleonapp
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.diagnostics.FakeBackend
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.repositories.MissingAverageException
 import com.dynatech2012.kamleonuserapp.repositories.Response
 import com.dynatech2012.kamleonuserapp.repositories.averagesResult
 import java.io.IOException
@@ -28,6 +29,13 @@ class AveragesResultTest {
         assertEquals(Response.Success(arrayListOf(1, 3)), result)
         assertEquals("measures.daily_averages PARTIAL_RESULT", fake.records.single().message)
         assertEquals(mapOf("operation" to "measures.daily_averages", "failed" to "1", "total" to "3"), fake.recordKeys.single())
+    }
+
+    @Test fun missingDaysAreNotAFailure() {
+        val allMissing = averagesResult(Operation.MeasuresDaily, listOf(Result.failure<Int>(MissingAverageException())))
+        assertEquals(Response.Success(arrayListOf<Int>()), allMissing)
+        averagesResult(Operation.MeasuresDaily, listOf(Result.success(1), Result.failure(MissingAverageException())))
+        assertTrue(fake.records.isEmpty())
     }
 
     @Test fun allSucceedingReportsNothing() {
