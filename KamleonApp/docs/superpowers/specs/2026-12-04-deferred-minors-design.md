@@ -19,6 +19,9 @@ No incluye la parte legal, la navegación a periodos pasados en las gráficas ni
 1. La hora de la muestra es la referencia: 10 minutos desde ella.
 2. Si la app recibe una muestra de los últimos 7 días, su día y su mes se vuelven a leer al menos una vez pasados 10 minutos desde que la vio.
 3. Cuando llega una muestra nueva, se repasan los últimos 7 días y sus meses: si falta la media, o cuenta menos muestras (`num`) que las del teléfono, se vuelve a pedir, aunque estuviera marcada como inexistente.
+4. Durante la espera, cada media se lee una sola vez: una lectura al llegar la muestra y otra en la primera carga pasados los 10 minutos. Una muestra nueva, o el repaso del punto 3, permite leerla al momento. Una lectura que falla se reintenta en la siguiente carga. La anotación vive solo en memoria: tras reiniciar la app hay una lectura de más.
+
+Alternativas descartadas para el punto 4: fiarse de `num` (depende de cómo cuente el servidor), cambiar solo la instalación nueva (deja la relectura con cada muestra) y dejarlo como estaba.
 
 ## Enfoques considerados
 - **Solo la hora de la muestra más el repaso (3).** Sin datos nuevos guardados; no cubre una subida tardía a la que no siga otra muestra.

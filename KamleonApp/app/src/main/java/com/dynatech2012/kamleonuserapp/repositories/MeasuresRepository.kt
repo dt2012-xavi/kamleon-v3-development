@@ -28,6 +28,15 @@ class MeasuresRepository(
 
     private var samples = Samples(0, emptyList())
 
+    /** A day or month of one session. */
+    private data class ReadKey(val epoch: Int, val period: Any)
+
+    /**
+     * When each period's average was last answered since a sample of it arrived. Only in memory: after a
+     * restart it is read once more.
+     */
+    private val answeredAt = ConcurrentHashMap<ReadKey, Long>()
+
     /** The current session's samples: what another one left in memory is not read. */
     @Synchronized
     private fun cached(): List<MeasureData> = if (samples.epoch == session.epoch()) samples.list else emptyList()
@@ -83,7 +92,8 @@ class MeasuresRepository(
                         // Another load may have saved some of them since this one read the database.
                         val saved = database.getAllMeasures().dataValue.orEmpty()
                         database.saveMeasures(ArrayList(mergeMeasures(saved, merged.fresh).fresh))
-                        reviewRecentAverages(merged.all)
+                        forgetAnswers(epoch, days, days.mapTo(HashSet()) { YearMonth.from(it) })
+                        reviewRecentAverages(epoch, merged.all)
                     }
                     keep(epoch, merged.all)
                 }
@@ -133,7 +143,11 @@ class MeasuresRepository(
         if (epoch != session.epoch()) return Response.Success(ArrayList())
         val have = database.getAllAverageDailyMeasures().dataValue.orEmpty()
             .mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) }
-        val days = periodsToFetch(pending.days(), cached().mapTo(HashSet()) { dayOf(it) }, have, pending.absentDays())
+        val days = notWaiting(
+            epoch,
+            periodsToFetch(pending.days(), cached().mapTo(HashSet()) { dayOf(it) }, have, pending.absentDays()),
+            pending.daysSeen(), ::dayOf
+        )
         if (days.isEmpty()) return Response.Success(ArrayList())
         val missing: MutableSet<LocalDate> = ConcurrentHashMap.newKeySet()
         val response = realtime.getDaysAverages(userId, days) { missing += it }
@@ -141,6 +155,7 @@ class MeasuresRepository(
         val kept = session.write(epoch) {
             if (averages.isNotEmpty()) saveNewAverageDailyMeasuresToDB(averages)
             val read = averages.mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) }
+            noteAnswers(epoch, read + missing)
             pending.removeDays(settled(read, pending.daysSeen(), ::dayOf))
             val gone = givenUp(missing, pending.days(), recentDay())
             pending.removeDays(gone)
@@ -162,9 +177,13 @@ class MeasuresRepository(
         if (epoch != session.epoch()) return Response.Success(ArrayList())
         val have = database.getAllAverageMonthlyMeasures().dataValue.orEmpty()
             .mapTo(HashSet()) { YearMonth.of(it.year, it.month) }
-        val months = periodsToFetch(
-            pending.months(), cached().mapTo(HashSet()) { YearMonth.from(dayOf(it)) }, have, pending.absentMonths()
-        )
+        val months = notWaiting(
+            epoch,
+            periodsToFetch(
+                pending.months(), cached().mapTo(HashSet()) { YearMonth.from(dayOf(it)) }, have, pending.absentMonths()
+            ),
+            pending.monthsSeen()
+        ) { YearMonth.from(dayOf(it)) }
         if (months.isEmpty()) return Response.Success(ArrayList())
         val missing: MutableSet<YearMonth> = ConcurrentHashMap.newKeySet()
         val response = realtime.getMonthsAverages(userId, months.map { it.atDay(1) }) { missing += YearMonth.from(it) }
@@ -172,6 +191,7 @@ class MeasuresRepository(
         val kept = session.write(epoch) {
             if (averages.isNotEmpty()) saveNewAverageMonthlyMeasuresToDB(averages)
             val read = averages.mapTo(HashSet()) { YearMonth.of(it.year, it.month) }
+            noteAnswers(epoch, read + missing)
             pending.removeMonths(settled(read, pending.monthsSeen()) { YearMonth.from(dayOf(it)) })
             val gone = givenUp(missing, pending.months(), YearMonth.from(recentDay()))
             pending.removeMonths(gone)
@@ -187,7 +207,7 @@ class MeasuresRepository(
      * A missing one is only no longer marked absent, so that if it is still missing it is marked again at
      * once; owing it would have every load ask until the day stops being recent.
      */
-    private suspend fun reviewRecentAverages(all: List<MeasureData>) {
+    private suspend fun reviewRecentAverages(epoch: Int, all: List<MeasureData>) {
         val from = recentDay()
         val days = all.map { dayOf(it) }.filter { it >= from }.groupingBy { it }.eachCount()
         val recentMonths = days.keys.mapTo(HashSet()) { YearMonth.from(it) }
@@ -203,6 +223,34 @@ class MeasuresRepository(
         pending.forgetAbsentDays(shortDays)
         pending.addMonths(shortMonths.filterTo(HashSet()) { it in monthCounts })
         pending.forgetAbsentMonths(shortMonths)
+        forgetAnswers(epoch, shortDays, shortMonths)
+    }
+
+    /**
+     * Of the [periods] to read, all but those already answered whose wait is not over: another read now
+     * would most likely say the same. The wait is also limited from the answer itself, so that a phone
+     * whose clock is behind, for which it would not end, still reads now and then.
+     */
+    private fun <T : Any> notWaiting(
+        epoch: Int, periods: List<T>, seen: Map<T, Long>, periodOf: (MeasureData) -> T
+    ): List<T> {
+        val over = settled(periods.toSet(), seen, periodOf)
+        val time = now()
+        return periods.filter { period ->
+            val answered = answeredAt[ReadKey(epoch, period)]
+            answered == null || period in over || time < answered || isSettled(answered, time)
+        }
+    }
+
+    private fun noteAnswers(epoch: Int, periods: Set<Any>) {
+        val time = now()
+        periods.forEach { answeredAt[ReadKey(epoch, it)] = time }
+    }
+
+    /** A sample arriving makes its periods worth reading at once. */
+    private fun forgetAnswers(epoch: Int, days: Set<LocalDate>, months: Set<YearMonth>) {
+        days.forEach { answeredAt.remove(ReadKey(epoch, it)) }
+        months.forEach { answeredAt.remove(ReadKey(epoch, it)) }
     }
 
     /** Notes when the app got the recent ones of [fresh]: the server may have got them long after they were taken. */
