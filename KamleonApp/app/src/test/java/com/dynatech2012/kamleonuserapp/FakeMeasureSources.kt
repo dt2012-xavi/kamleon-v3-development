@@ -82,10 +82,12 @@ class FakeMeasureSource : MeasureSource {
 class FakeAverageSource : AverageSource {
     var known = setOf<LocalDate>()
     var calls = 0
+    val askedDays = mutableListOf<LocalDate>()
     override suspend fun getDaysAverages(
         userId: String?, dayArray: List<LocalDate>, onMissing: (LocalDate) -> Unit
     ): Response<ArrayList<AverageDailyMeasureData>> {
         calls++
+        askedDays += dayArray
         dayArray.filterNot { it in known }.forEach(onMissing)
         return Response.Success(ArrayList(dayArray.filter { it in known }.map {
             AverageDailyMeasureData(70.0, 1f, 80, 60, 10.0, 1, 1.01f, 200.0, it.year, it.monthValue, it.dayOfMonth, millisOf(it))

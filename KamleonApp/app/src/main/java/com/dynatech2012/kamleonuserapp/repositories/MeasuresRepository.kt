@@ -184,19 +184,24 @@ class MeasuresRepository(
     /**
      * A sample arriving is the chance to catch up: the recent days and months whose average is missing, or
      * counts fewer samples than the phone has, are asked for again, even if the server had none before.
+     * A missing one is only no longer marked absent, so that if it is still missing it is marked again at
+     * once; owing it would have every load ask until the day stops being recent.
      */
     private suspend fun reviewRecentAverages(all: List<MeasureData>) {
         val from = recentDay()
         val days = all.map { dayOf(it) }.filter { it >= from }.groupingBy { it }.eachCount()
         val recentMonths = days.keys.mapTo(HashSet()) { YearMonth.from(it) }
         val months = all.map { YearMonth.from(dayOf(it)) }.filter { it in recentMonths }.groupingBy { it }.eachCount()
-        val shortDays = lacking(days, database.getAllAverageDailyMeasures().dataValue.orEmpty()
-            .associate { LocalDate.of(it.year, it.month, it.day) to it.num })
-        val shortMonths = lacking(months, database.getAllAverageMonthlyMeasures().dataValue.orEmpty()
-            .associate { YearMonth.of(it.year, it.month) to it.num })
-        pending.addDays(shortDays)
+        val dayCounts = database.getAllAverageDailyMeasures().dataValue.orEmpty()
+            .associate { LocalDate.of(it.year, it.month, it.day) to it.num }
+        val monthCounts = database.getAllAverageMonthlyMeasures().dataValue.orEmpty()
+            .associate { YearMonth.of(it.year, it.month) to it.num }
+        val shortDays = lacking(days, dayCounts)
+        val shortMonths = lacking(months, monthCounts)
+        // A stored one that fell short would not be asked for on its own.
+        pending.addDays(shortDays.filterTo(HashSet()) { it in dayCounts })
         pending.forgetAbsentDays(shortDays)
-        pending.addMonths(shortMonths)
+        pending.addMonths(shortMonths.filterTo(HashSet()) { it in monthCounts })
         pending.forgetAbsentMonths(shortMonths)
     }
 

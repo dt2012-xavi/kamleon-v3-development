@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_ABSENT_AVERAGE_DAYS
 import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_ABSENT_AVERAGE_MONTHS
+import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_SEEN_AVERAGE_DAYS
+import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_SEEN_AVERAGE_MONTHS
 import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_ACCEPTED_POLICY
 import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_DATEFIRESTORE
 import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_FIRST_LOGIN
@@ -165,6 +167,8 @@ class SharedPrefUtil(private val mContext: Context) {
         removeKey(PREF_PENDING_AVERAGE_MONTHS)
         removeKey(PREF_ABSENT_AVERAGE_DAYS)
         removeKey(PREF_ABSENT_AVERAGE_MONTHS)
+        removeKey(PREF_SEEN_AVERAGE_DAYS)
+        removeKey(PREF_SEEN_AVERAGE_MONTHS)
     }
 
     companion object {

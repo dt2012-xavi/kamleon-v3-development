@@ -210,9 +210,25 @@ class MeasuresRepositoryTest {
         database.measures.rows += sampleAt(millisOf(absent))
         pending.markAbsentDays(setOf(absent))
         server.server = listOf(noon)
-        repository().load()
-        assertTrue(absent in pending.days())
-        assertTrue(absent !in pending.absentDays())
+        val repository = repository()
+        repository.load()
+        repository.getUserDailyAverages("user", repository.sessionEpoch())
+        assertEquals(1, averages.askedDays.count { it == absent })
+    }
+
+    /** Once more for each sample that arrives, not on every load until the day stops being recent. */
+    @Test fun aRecentDayStillWithoutAverageIsNotAskedOnEveryLoad() = runTest {
+        val absent = today.minusDays(3)
+        database.measures.rows += sampleAt(millisOf(absent))
+        pending.markAbsentDays(setOf(absent))
+        server.server = listOf(noon)
+        val repository = repository()
+        repository.load()
+        repository.getUserDailyAverages("user", repository.sessionEpoch())
+        repository.load()
+        repository.getUserDailyAverages("user", repository.sessionEpoch())
+        assertEquals(1, averages.askedDays.count { it == absent })
+        assertTrue(absent in pending.absentDays())
     }
 
     @Test fun anOldShortAverageIsLeftAlone() = runTest {
