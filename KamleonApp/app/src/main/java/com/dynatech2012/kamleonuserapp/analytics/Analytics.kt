@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.analytics
 
+import com.dynatech2012.kamleonuserapp.diagnostics.DiagKey
 import com.dynatech2012.kamleonuserapp.diagnostics.trailPropsOf
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import android.content.Context
@@ -198,6 +199,7 @@ object Analytics {
     // ---- Screens and panels ----
 
     fun screen(screen: AppScreen) {
+        Diagnostics.key(DiagKey.Screen, listOfNotNull(screen.section, screen.view).joinToString("/"))
         screens.enter(screen)?.let { track(AnalyticsEvents.PAGE_VIEWED, it) }
     }
 
