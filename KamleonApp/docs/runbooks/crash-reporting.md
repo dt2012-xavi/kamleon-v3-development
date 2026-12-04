@@ -37,15 +37,21 @@ Contraseñas, PIN o hashes, tokens, FID, email, nombre, UID, IDs de unidad, sesi
 | `invitations.` | `load`, `accept`, `decline`, `dismiss`, `mark_read`, `clean_roles`, `rebuild_member`, `parse`, `name` |
 | `session.` | `startup`, `ended`, `logout` |
 
+Una sesión que el servidor da por terminada se registra una vez, como `session.ended`, con la operación que la detectó en el detalle `source`.
+
 Problemas: `NOT_SIGNED_IN`, `DOCUMENT_SKIPPED`, `PARTIAL_RESULT`, `NOT_CONFIRMED`, `UNAVAILABLE`. Detalles: `failed`, `total`, `source`, `code`.
 
 ## Claves
 
 `environment`, `network` (`online`/`offline`), `signed_in`, `email_verified`, `language` (`en`/`es`/`cat`), `screen`, `notifications`, `camera_permission`, `error_code`, `last_failure`, `failures`, `package_name`, `version_code`, `version_name`, `app_version`.
 
+## Nombres de pantalla
+
+Los usan el rastro (`screen <nombre>`) y la clave `screen`: `startup/splash`, `access/login`, `access/register`, `access/onboarding`, `access/privacy`, `access/forgot-password`, `home`, `my-data/overview`, `my-data/metric-detail`, `qr-scan`, `account/profile`, `tutorial`.
+
 ## Rastro
 
-Pantallas (`screen <destino>`), hojas (`sheet <clave> shown|resultado`), eventos de analítica (nombre y solo `flow`, `step`, `outcome`, `exitType`, `entry`, `errorCode`, `section`, `view`, `metric`, `drawer`, `context`, `skipped`, `pendingSession`), llamadas remotas (`call <operación> ok <ms>`), `app foreground|background`, pushes, enlaces `/scan`, permisos, foto de cámara y falta de navegador o de correo. Los eventos se copian aunque Mixpanel esté apagado; las cuentas `@devices.kamleon.com` no dejan eventos.
+Pantallas (`screen <nombre>`), hojas (`sheet <clave> shown|resultado`), eventos de analítica (nombre y solo `flow`, `step`, `outcome`, `exitType`, `entry`, `errorCode`, `section`, `view`, `metric`, `drawer`, `context`, `skipped`, `pendingSession`), llamadas remotas (`call <operación> ok <ms>`), `app foreground|background`, pushes, enlaces `/scan`, permisos, foto de cámara y falta de navegador o de correo. Los eventos se copian aunque Mixpanel esté apagado; las cuentas `@devices.kamleon.com` no dejan eventos.
 
 ## Qué se registra y qué solo deja rastro
 

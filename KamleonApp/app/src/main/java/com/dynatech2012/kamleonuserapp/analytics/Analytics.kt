@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.analytics
 
+import com.dynatech2012.kamleonuserapp.diagnostics.screenNameOf
 import com.dynatech2012.kamleonuserapp.diagnostics.DiagKey
 import com.dynatech2012.kamleonuserapp.diagnostics.trailPropsOf
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
@@ -199,7 +200,7 @@ object Analytics {
     // ---- Screens and panels ----
 
     fun screen(screen: AppScreen) {
-        Diagnostics.key(DiagKey.Screen, listOfNotNull(screen.section, screen.view).joinToString("/"))
+        Diagnostics.key(DiagKey.Screen, screenNameOf(screen.section, screen.view))
         screens.enter(screen)?.let { track(AnalyticsEvents.PAGE_VIEWED, it) }
     }
 

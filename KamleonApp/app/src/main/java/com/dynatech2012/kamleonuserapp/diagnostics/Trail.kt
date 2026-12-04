@@ -22,7 +22,8 @@ internal fun trailPropsOf(props: Map<String, Any>): Map<String, Any> = props.fil
 /** Notes every screen this navigation host shows, by the name of its destination. */
 fun NavController.leaveTrail(resources: Resources) {
     addOnDestinationChangedListener { _, destination, _ ->
-        val name = runCatching { resources.getResourceEntryName(destination.id) }.getOrDefault("unknown")
+        val entry = runCatching { resources.getResourceEntryName(destination.id) }.getOrDefault("unknown")
+        val name = screenNameOfDestination(entry) ?: return@addOnDestinationChangedListener
         Diagnostics.trail("screen $name")
         Diagnostics.key(DiagKey.Screen, name)
     }
