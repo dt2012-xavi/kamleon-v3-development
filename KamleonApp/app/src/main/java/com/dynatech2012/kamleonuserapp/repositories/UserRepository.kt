@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.notSignedIn
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.analytics.Analytics
 import timber.log.Timber
 import com.dynatech2012.kamleonuserapp.models.CustomUser
@@ -30,19 +32,19 @@ class UserRepository(private val gate: NetworkGate) {
     /** Asks the server about the signed-in user again; null when that is not possible (no user, no network, no answer in time). */
     suspend fun reloadEmailVerified(): Boolean? {
         val user = auth.currentUser ?: return null
-        return gate.safeCall(CallKind.Read, timeoutMs = EMAIL_RELOAD_TIMEOUT_MS) {
+        return gate.safeCall(Operation.AuthReload, CallKind.Read, timeoutMs = EMAIL_RELOAD_TIMEOUT_MS) {
             user.reload().await()
             auth.currentUser?.isEmailVerified ?: throw IllegalStateException("No signed-in user")
         }.dataValue
     }
 
-    suspend fun signup(email: String, pass: String): Response<CustomUser> = gate.safeCall(CallKind.Action) {
+    suspend fun signup(email: String, pass: String): Response<CustomUser> = gate.safeCall(Operation.AuthSignUp, CallKind.Action) {
         auth.createUserWithEmailAndPassword(email, pass).await()
         Timber.d("Firebase account creation succeeded")
         CustomUser(email)
     }
 
-    suspend fun login(email: String, pass: String): Response<CustomUser> = gate.safeCall(CallKind.Action) {
+    suspend fun login(email: String, pass: String): Response<CustomUser> = gate.safeCall(Operation.AuthSignIn, CallKind.Action) {
         Timber.d("Firebase sign-in requested")
         auth.signInWithEmailAndPassword(email, pass).await()
         Timber.d("Firebase sign-in succeeded")
@@ -80,9 +82,9 @@ class UserRepository(private val gate: NetworkGate) {
     }
 
     suspend fun changePwd(oldPwd: String, newPwd: String): Response<Unit> {
-        val oldEmail = auth.currentUser?.email ?: return Response.Failure(Exception("No email"))
+        val oldEmail = auth.currentUser?.email ?: return notSignedIn(Operation.AuthChangePassword, "No email")
         val credential = EmailAuthProvider.getCredential(oldEmail, oldPwd)
-        return gate.safeCall(CallKind.Action) {
+        return gate.safeCall(Operation.AuthChangePassword, CallKind.Action) {
             // Prompt the user to re-provide their sign-in credentials
             auth.currentUser?.reauthenticate(credential)?.await()
             auth.currentUser?.updatePassword(newPwd)?.await()

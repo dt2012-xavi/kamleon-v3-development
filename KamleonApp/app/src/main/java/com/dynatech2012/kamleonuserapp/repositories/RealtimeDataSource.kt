@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.notSignedIn
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.constants.Constants
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.REALTIME_COLLECTION_AVERAGES
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.REALTIME_FOLDER_DAILY
@@ -53,7 +55,7 @@ class RealtimeDataSource @Inject constructor(
     </font> */
     suspend fun getDaysAverages(userId: String?, dayArray: List<LocalDate>): Response<ArrayList<AverageDailyMeasureData>> {
         DebugLog.d(TAG) { "getDaysAverage" }
-        if (userId == null) return Response.Failure(Exception())
+        if (userId == null) return notSignedIn(Operation.MeasuresDaily)
         val ref = averagesRef.child(userId).child(REALTIME_FOLDER_DAILY)
         val numberFormat = DecimalFormat("00")
         val results = coroutineScope {
@@ -64,7 +66,7 @@ class RealtimeDataSource @Inject constructor(
                     val dayInt = dayItem.dayOfMonth
                     val month = numberFormat.format(monthInt)
                     val day = numberFormat.format(dayInt)
-                    val read = gate.safeCall(CallKind.Read) {
+                    val read = gate.safeCall(Operation.MeasuresDaily, CallKind.Read) {
                         val map = ref.child(year.toString()).child(month).child(day).get().await()
                         AverageDailyMeasureData(map, year, monthInt, dayInt)
                     }
@@ -85,7 +87,7 @@ class RealtimeDataSource @Inject constructor(
 
     suspend fun getMonthsAverages(userId: String?, monthArray: List<LocalDate>): Response<ArrayList<AverageMonthlyMeasureData>> {
         DebugLog.d(TAG) { "getMonthAverage" }
-        if (userId == null) return Response.Failure(Exception())
+        if (userId == null) return notSignedIn(Operation.MeasuresMonthly)
         val ref = averagesRef.child(userId).child(REALTIME_FOLDER_MONTHLY)
         val numberFormat = DecimalFormat("00")
         val results = coroutineScope {
@@ -94,7 +96,7 @@ class RealtimeDataSource @Inject constructor(
                     val year = monthItem.year
                     val monthInt = monthItem.monthValue
                     val month = numberFormat.format(monthInt)
-                    val read = gate.safeCall(CallKind.Read) {
+                    val read = gate.safeCall(Operation.MeasuresMonthly, CallKind.Read) {
                         val map = ref.child(year.toString()).child(month).get().await()
                         AverageMonthlyMeasureData(map, year, monthInt)
                     }

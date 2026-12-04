@@ -1,5 +1,9 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Problem
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
+import com.dynatech2012.kamleonuserapp.diagnostics.notSignedIn
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.analytics.Analytics
 import android.content.Context
 import android.net.Uri
@@ -76,7 +80,7 @@ class FirestoreDataSource @Inject constructor(
                 dateOfBirth = birthday,
                 legal = KamleonLegal(healthConsent = healthConsent, privacyPolicyApp = appPrivacy)
             )
-            return gate.safeCall(CallKind.Action) {
+            return gate.safeCall(Operation.ProfileCreate, CallKind.Action) {
                 val profile = db.runTransaction { transaction ->
                     val existing = transaction.get(doc)
                     if (existing.exists()) {
@@ -98,29 +102,31 @@ class FirestoreDataSource @Inject constructor(
                 profile
             }
         }
-        return Response.Failure(Exception("User not logged in"))
+        return notSignedIn(Operation.ProfileCreate)
     }
 
     suspend fun createUserStep2(
         height: Float?, weight: Float?, gender: Gender
     ): Response<CustomUser> {
-        val userId = uuid ?: return Response.Failure(Exception("User not logged in"))
+        val userId = uuid ?: return notSignedIn(Operation.ProfileCompleteSignup)
         val doc = db.collection(USERS_COLLECTION).document(userId)
-        val update = gate.safeCall(CallKind.Action) {
+        val update = gate.safeCall(Operation.ProfileCompleteSignup, CallKind.Action) {
             doc.update(mapOf("height" to height, "weight" to weight, "gender" to gender)).await()
             Unit
         }
         if (update is Response.Failure) return update
         val result = getUserData()
-        return if (result is Response.Success) result else Response.Failure(Exception("User profile unavailable"))
+        if (result is Response.Success) return result
+        Diagnostics.problem(Operation.ProfileCompleteSignup, Problem.UNAVAILABLE)
+        return Response.Failure(Exception("User profile unavailable"))
     }
 
     suspend fun updateUser(data: HashMap<String, Any>): Response<Unit> {
-        val userId = uuid ?: return Response.Failure(Exception("User not logged in"))
+        val userId = uuid ?: return notSignedIn(Operation.ProfileUpdate)
         DebugLog.i("PIN") { "Updating user profile" }
         DebugLog.i("PIN") { "User profile update requested" }
         val doc = db.collection(USERS_COLLECTION).document(userId)
-        return gate.safeCall(CallKind.Action) {
+        return gate.safeCall(Operation.ProfileUpdate, CallKind.Action) {
             doc.update(data).await()
             Unit
         }
@@ -128,8 +134,8 @@ class FirestoreDataSource @Inject constructor(
 
     /** [trustMonitor] false: a retry the user asked for, which must try for real even if the monitor says offline. */
     suspend fun getUserData(source: Source = Source.DEFAULT, trustMonitor: Boolean = true): Response<CustomUser> {
-        val userId = uuid ?: return Response.Failure(Exception("User not logged in"))
-        return gate.safeCall(CallKind.Read, trustMonitor) {
+        val userId = uuid ?: return notSignedIn(Operation.ProfileRead)
+        return gate.safeCall(Operation.ProfileRead, CallKind.Read, trustMonitor) {
             val snapshot = db.collection(USERS_COLLECTION).document(userId).get(source).await()
             if (!snapshot.exists()) throw UserProfileMissingException()
             val profile = snapshot.toObject<CustomUser>()
@@ -148,8 +154,8 @@ class FirestoreDataSource @Inject constructor(
      * document, with the name (and the organizations' logo) of what each one points at.
      */
     suspend fun getUserRoles(): Response<List<RoleGroup>> {
-        val userId = uuid ?: return Response.Failure(Exception("User not logged in"))
-        return gate.safeCall(CallKind.Read) {
+        val userId = uuid ?: return notSignedIn(Operation.ProfileRoles)
+        return gate.safeCall(Operation.ProfileRoles, CallKind.Read) {
             val snapshot = db.collection(USERS_COLLECTION).document(userId).get().await()
             val permissions = RolePermission.allFrom(snapshot.data ?: emptyMap())
             val ids = UserRoles.idsOf(permissions)
@@ -179,13 +185,13 @@ class FirestoreDataSource @Inject constructor(
      * `imageUrlThumbnail` is left as it was.
      */
     suspend fun updateUserImage(full: Uri, thumbnail: Uri): Response<Boolean> {
-        val userId = uuid ?: return Response.Failure(Exception())
+        val userId = uuid ?: return notSignedIn(Operation.PhotoUpload)
         val doc = db.collection(USERS_COLLECTION).document(userId)
         val fullRef = storage.reference.child(profilePhotoPath(userId))
         val thumbnailRef = storage.reference.child(profileThumbnailPath(userId))
         val metadata = storageMetadata { contentType = "image/jpeg" }
         // A photo can take longer than the default time limit on a slow connection.
-        return gate.safeCall(CallKind.Action, timeoutMs = IMAGE_UPLOAD_TIMEOUT_MS) {
+        return gate.safeCall(Operation.PhotoUpload, CallKind.Action, timeoutMs = IMAGE_UPLOAD_TIMEOUT_MS) {
             coroutineScope {
                 val thumbnailUrl = async {
                     try {
@@ -212,9 +218,9 @@ class FirestoreDataSource @Inject constructor(
      * one that cannot be deleted, does not stop it) and empties `imageUrl` and `imageUrlThumbnail`.
      */
     suspend fun removeUserImage(): Response<Boolean> {
-        val userId = uuid ?: return Response.Failure(Exception())
+        val userId = uuid ?: return notSignedIn(Operation.PhotoRemove)
         val doc = db.collection(USERS_COLLECTION).document(userId)
-        return gate.safeCall(CallKind.Action) {
+        return gate.safeCall(Operation.PhotoRemove, CallKind.Action) {
             coroutineScope {
                 listOf(profilePhotoPath(userId), profileThumbnailPath(userId)).map { path ->
                     async { deleteIgnoringErrors(path) }
@@ -252,7 +258,7 @@ class FirestoreDataSource @Inject constructor(
                 timestamp
             )
             .orderBy(FirebaseConstants.kANALYSIS_DATE, Query.Direction.DESCENDING)
-        return gate.safeCall(CallKind.Read) {
+        return gate.safeCall(Operation.MeasuresFetch, CallKind.Read) {
             val snapshot = task.get().await()
             DebugLog.d(TAG) { "got measures from FS size: ${snapshot.documents.size}" }
             val measuresRaw: List<RawMeasureData> = snapshot.toObjects(RawMeasureData::class.java)
@@ -270,8 +276,8 @@ class FirestoreDataSource @Inject constructor(
      * installation ID arrives in NotificationService.onRegistered.
      */
     suspend fun updateToken(): Response<Boolean> {
-        val userId = uuid ?: return Response.Failure(Exception("User not logged in"))
-        return gate.safeCall(CallKind.Action) {
+        val userId = uuid ?: return notSignedIn(Operation.PushRegister)
+        return gate.safeCall(Operation.PushRegister, CallKind.Action) {
             FirebaseMessaging.getInstance().register().await()
             val fid = FirebaseInstallations.getInstance().id.await()
             DebugLog.d(TAG) { "Saving this device for pushes" }
@@ -281,8 +287,8 @@ class FirestoreDataSource @Inject constructor(
     }
 
     suspend fun deleteToken(): Response<Boolean> {
-        val userId = uuid ?: return Response.Failure(Exception("User not logged in"))
-        return gate.safeCall(CallKind.Action) {
+        val userId = uuid ?: return notSignedIn(Operation.PushRemove)
+        return gate.safeCall(Operation.PushRemove, CallKind.Action) {
             // Only this device stops getting pushes; the user's other devices keep theirs.
             PushDevices.remove(userId, FirebaseInstallations.getInstance().id.await()).await()
             true
@@ -294,8 +300,8 @@ class FirestoreDataSource @Inject constructor(
         policyApp: Boolean,
         consent: Boolean
     ): Response<Boolean> {
-        val userId = uuid ?: return Response.Failure(Exception("User not logged in"))
-        return gate.safeCall(CallKind.Action) {
+        val userId = uuid ?: return notSignedIn(Operation.ProfileLegal)
+        return gate.safeCall(Operation.ProfileLegal, CallKind.Action) {
             val mutableMap = mutableMapOf<String, Boolean>()
             if (policyAdmin)
                 mutableMap["legal.privacyPolicyAdmin"] = true
@@ -312,11 +318,11 @@ class FirestoreDataSource @Inject constructor(
     }
 
     suspend fun uploadQrId(qrResponse: QRResponse): Response<Boolean> {
-        val userId = uuid ?: return Response.Failure(Exception("User not logged in"))
+        val userId = uuid ?: return notSignedIn(Operation.QrLink)
         // An action: with no network it fails at once (Firestore would queue the write and never answer).
         // A write that times out may still be applied later; it is a set() of the same document, so
         // repeating it is harmless.
-        return gate.safeCall(CallKind.Action) {
+        return gate.safeCall(Operation.QrLink, CallKind.Action) {
             db.collection(FirebaseConstants.QR_COLLECTION).document(qrResponse.unitId).set(
                 hashMapOf(
                     "sessionId" to qrResponse.sessionId,

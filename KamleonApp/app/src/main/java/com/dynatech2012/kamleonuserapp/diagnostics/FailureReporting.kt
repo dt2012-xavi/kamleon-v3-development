@@ -3,6 +3,7 @@ package com.dynatech2012.kamleonuserapp.diagnostics
 import com.dynatech2012.kamleonuserapp.models.InvitationException
 import com.dynatech2012.kamleonuserapp.network.NetworkUnavailableException
 import com.dynatech2012.kamleonuserapp.network.isConnectionProblem
+import com.dynatech2012.kamleonuserapp.repositories.Response
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -69,3 +70,9 @@ private fun copyOf(operation: Operation, error: Throwable, causesLeft: Int): Han
 
 internal fun describe(operation: Operation, error: Throwable): String =
     "${operation.id} ${error.javaClass.simpleName.ifEmpty { "Exception" }} ${failureCodeOf(error)}"
+
+/** A call that could not even be made because there is no signed-in user: reported, and a failure. */
+internal fun notSignedIn(operation: Operation, message: String = "User not logged in"): Response.Failure {
+    Diagnostics.problem(operation, Problem.NOT_SIGNED_IN)
+    return Response.Failure(Exception(message))
+}

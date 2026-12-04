@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.CENTERS_COLLECTION
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.INVITATIONS_COLLECTION
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.ORGANIZATIONS_COLLECTION
@@ -50,7 +51,7 @@ class InvitationsDataSource @Inject constructor(
     private fun now(): Long = System.currentTimeMillis() / 1000
 
     /** All the user's invitations: the pending ones first, then the previous ones. */
-    suspend fun load(): Response<List<InvitationItem>> = gate.safeCall(CallKind.Read) {
+    suspend fun load(): Response<List<InvitationItem>> = gate.safeCall(Operation.InvitationsLoad, CallKind.Read) {
         val snapshot = db.collection(INVITATIONS_COLLECTION).whereEqualTo("email", email).get().await()
         // A document that cannot be read is skipped instead of hiding the whole list.
         val records = snapshot.documents.mapNotNull { doc -> runCatching { record(doc) }.getOrNull() }
@@ -67,7 +68,7 @@ class InvitationsDataSource @Inject constructor(
     }
 
     /** Declines a pending invitation of this user. Nothing else is written. */
-    suspend fun decline(id: String): Response<Unit> = gate.safeCall(CallKind.Action) {
+    suspend fun decline(id: String): Response<Unit> = gate.safeCall(Operation.InvitationDecline, CallKind.Action) {
         val ref = db.collection(INVITATIONS_COLLECTION).document(id)
         val doc = ref.get().await()
         if (!doc.exists()) throw InvitationException(Reason.NOT_FOUND)
@@ -81,7 +82,7 @@ class InvitationsDataSource @Inject constructor(
      * user and the invitation is marked accepted. Afterwards, on a best-effort basis, other accepted
      * invitations to the same team with another role are removed and the user's `member` is rebuilt.
      */
-    suspend fun accept(id: String): Response<Unit> = gate.safeCall(CallKind.Action) {
+    suspend fun accept(id: String): Response<Unit> = gate.safeCall(Operation.InvitationAccept, CallKind.Action) {
         val invitationRef = db.collection(INVITATIONS_COLLECTION).document(id)
         val userRef = db.collection(USERS_COLLECTION).document(uid)
         val userEmail = email
@@ -114,7 +115,7 @@ class InvitationsDataSource @Inject constructor(
     }
 
     /** Hides an expired invitation of this user. */
-    suspend fun dismiss(id: String): Response<Unit> = gate.safeCall(CallKind.Action) {
+    suspend fun dismiss(id: String): Response<Unit> = gate.safeCall(Operation.InvitationDismiss, CallKind.Action) {
         val ref = db.collection(INVITATIONS_COLLECTION).document(id)
         val doc = ref.get().await()
         if (!doc.exists()) throw InvitationException(Reason.NOT_FOUND)
