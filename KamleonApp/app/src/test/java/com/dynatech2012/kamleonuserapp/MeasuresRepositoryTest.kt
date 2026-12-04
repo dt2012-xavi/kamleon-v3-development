@@ -257,4 +257,96 @@ class MeasuresRepositoryTest {
         repository().load()
         assertTrue(pending.days().isEmpty())
     }
+
+    private suspend fun MeasuresRepository.readDays() = getUserDailyAverages("user", sessionEpoch())
+
+    private val minute = 60 * 1000L
+
+    /** Loads a sample taken a minute ago and reads its averages: the wait for them starts. */
+    private suspend fun loadedJustNow(): MeasuresRepository {
+        clock = noon + minute
+        server.server = listOf(noon)
+        averages.known = setOf(today)
+        val repository = repository()
+        repository.load()
+        repository.readDays()
+        return repository
+    }
+
+    @Test fun duringTheWaitAnAverageIsReadOnce() = runTest {
+        val repository = loadedJustNow()
+        clock += minute
+        repository.load()
+        repository.readDays()
+        assertEquals(1, averages.askedDays.size)
+        assertEquals(setOf(today), pending.days())
+    }
+
+    @Test fun afterTheWaitItIsReadOnceMore() = runTest {
+        val repository = loadedJustNow()
+        clock += 11 * minute
+        repository.readDays()
+        repository.readDays()
+        assertEquals(2, averages.askedDays.size)
+        assertTrue(pending.days().isEmpty())
+    }
+
+    @Test fun aNewSampleLetsTheAverageBeReadAtOnce() = runTest {
+        val repository = loadedJustNow()
+        server.server = listOf(noon, noon + minute)
+        clock += minute
+        repository.load()
+        repository.readDays()
+        assertEquals(2, averages.askedDays.size)
+    }
+
+    @Test fun aReadThatFailedIsTriedOnTheNextLoad() = runTest {
+        clock = noon + minute
+        server.server = listOf(noon)
+        averages.failing = true
+        val repository = repository()
+        repository.load()
+        repository.readDays()
+        repository.readDays()
+        assertEquals(2, averages.askedDays.size)
+    }
+
+    @Test fun anAverageNotThereYetIsNotAskedForAgainDuringTheWait() = runTest {
+        clock = noon + minute
+        server.server = listOf(noon)
+        val repository = repository()
+        repository.load()
+        repository.readDays()
+        repository.readDays()
+        assertEquals(1, averages.askedDays.size)
+        repository.getUserMonthlyAverages("user", repository.sessionEpoch())
+        repository.getUserMonthlyAverages("user", repository.sessionEpoch())
+        assertEquals(1, averages.askedMonths.size)
+    }
+
+    @Test fun anAverageFoundShortWhenASampleArrivesIsReadAtOnce() = runTest {
+        val short = today.minusDays(3)
+        server.server = listOf(millisOf(short), millisOf(short) + 1)
+        averages.known = setOf(short)
+        val repository = repository()
+        repository.load()
+        repository.readDays()
+        server.server += noon
+        repository.load()
+        repository.readDays()
+        assertEquals(2, averages.askedDays.count { it == short })
+    }
+
+    /** A phone whose clock is behind never reaches the end of the wait: it must not stop reading. */
+    @Test fun withTheClockBehindTheAverageIsStillReadNowAndThen() = runTest {
+        clock = noon - 24 * 60 * minute
+        server.server = listOf(noon)
+        averages.known = setOf(today)
+        val repository = repository()
+        repository.load()
+        repository.readDays()
+        clock += 11 * minute
+        repository.readDays()
+        assertEquals(2, averages.askedDays.size)
+    }
 }

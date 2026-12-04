@@ -13,6 +13,7 @@ import com.dynatech2012.kamleonuserapp.repositories.MeasureSource
 import com.dynatech2012.kamleonuserapp.repositories.Response
 import com.dynatech2012.kamleonuserapp.repositories.RetryMark
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 fun sampleAt(millis: Long) = MeasureData().apply { analysisDate = millis }
@@ -83,11 +84,14 @@ class FakeAverageSource : AverageSource {
     var known = setOf<LocalDate>()
     var calls = 0
     val askedDays = mutableListOf<LocalDate>()
+    val askedMonths = mutableListOf<YearMonth>()
+    var failing = false
     override suspend fun getDaysAverages(
         userId: String?, dayArray: List<LocalDate>, onMissing: (LocalDate) -> Unit
     ): Response<ArrayList<AverageDailyMeasureData>> {
         calls++
         askedDays += dayArray
+        if (failing) return Response.Failure(IllegalStateException("down"))
         dayArray.filterNot { it in known }.forEach(onMissing)
         return Response.Success(ArrayList(dayArray.filter { it in known }.map {
             AverageDailyMeasureData(70.0, 1f, 80, 60, 10.0, 1, 1.01f, 200.0, it.year, it.monthValue, it.dayOfMonth, millisOf(it))
@@ -97,6 +101,7 @@ class FakeAverageSource : AverageSource {
         userId: String?, monthArray: List<LocalDate>, onMissing: (LocalDate) -> Unit
     ): Response<ArrayList<AverageMonthlyMeasureData>> {
         calls++
+        askedMonths += monthArray.map { YearMonth.from(it) }
         monthArray.forEach(onMissing)
         return Response.Success(ArrayList())
     }
