@@ -321,6 +321,8 @@
         <item quantity="other">Expires in %d days</item>
     </plurals>
     <string name="invitation_pending">Pending</string>
+    <string name="invitation_new">New</string>
+    <string name="open_link">Open link</string>
     <string name="invitation_expired">Expired</string>
     <string name="invitation_accepted">Accepted</string>
     <string name="invitation_declined_state">Declined</string>
@@ -372,7 +374,7 @@
 
     <string name="analytic_elec_hypo">Hypotonic</string>
     <string name="analytic_elec_normal">Balanced</string>
-    <string name="analytic_elec_hyper">Hypertronic</string>
+    <string name="analytic_elec_hyper">Hypertonic</string>
 
     <string name="analytic_elec_under">Your electrolyte levels are under the optimal range.</string>
     <string name="analytic_elec_optimal">Your electrolyte levels are within the optimal range.</string>

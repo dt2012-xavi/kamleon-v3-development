@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
@@ -37,6 +40,7 @@ import com.ozcanalasalvar.datepicker.ui.theme.colorLightPrimary
 import com.ozcanalasalvar.datepicker.ui.theme.colorLightTextPrimary
 import com.ozcanalasalvar.datepicker.ui.theme.darkPallet
 import com.ozcanalasalvar.datepicker.ui.theme.lightPallet
+import com.ozcanalasalvar.library.R
 import com.ozcanalasalvar.wheelview.SelectorOptions
 import com.ozcanalasalvar.wheelview.WheelView
 
@@ -71,6 +75,7 @@ fun WheelDataPicker(
     }
 
     val fontSize = maxOf(13, minOf(29, textSize))
+    val decimalWheelName = stringResource(R.string.datepicker_decimals)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Measured with the style the values are drawn with (the app's font), with a small margin.
@@ -166,7 +171,7 @@ fun WheelDataPicker(
                         )
                     })
 
-                WheelView(modifier = Modifier.width(30.dp),
+                WheelView(modifier = Modifier.width(30.dp).semantics { contentDescription = decimalWheelName },
                     itemSize = DpSize(30.dp, height),
                     selection = decimalValues.indexOf(if (selectedDecimal.isEmpty()) 0 else selectedDecimal.toInt()),
                     itemCount = decimalValues.size,
