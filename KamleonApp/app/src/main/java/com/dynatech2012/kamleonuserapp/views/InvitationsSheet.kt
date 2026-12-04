@@ -50,6 +50,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -352,7 +354,11 @@ private fun InvitationCard(
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 if (item.unread) {
-                    Box(Modifier.padding(top = 6.dp, end = 8.dp).size(8.dp).background(teal, CircleShape))
+                    val new = stringResource(R.string.invitation_new)
+                    Box(
+                        Modifier.padding(top = 6.dp, end = 8.dp).size(8.dp).background(teal, CircleShape)
+                            .semantics { contentDescription = new }
+                    )
                 }
                 Text(
                     text = invitationText(item),
@@ -432,7 +438,9 @@ private fun PrivacyBox(agreed: Boolean, enabled: Boolean, onAgree: (Boolean) -> 
             },
             style = kamleonBodySmall(),
             color = dark,
-            modifier = Modifier.clickable(onClick = onOpenPolicy).padding(vertical = 8.dp)
+            modifier = Modifier
+                .clickable(onClickLabel = stringResource(R.string.open_link), onClick = onOpenPolicy)
+                .padding(vertical = 8.dp)
         )
     }
 }

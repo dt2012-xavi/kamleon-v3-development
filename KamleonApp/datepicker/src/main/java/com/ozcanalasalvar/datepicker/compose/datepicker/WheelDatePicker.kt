@@ -53,6 +53,10 @@ import com.ozcanalasalvar.wheelview.SelectorOptions
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ozcanalasalvar.library.R
 
 
 @Composable
@@ -106,6 +110,9 @@ fun WheelDatePicker(
     */
 
     val fontSize = maxOf(13, minOf(28, textSize))
+    val monthWheelName = stringResource(R.string.datepicker_month)
+    val dayWheelName = stringResource(R.string.datepicker_day)
+    val yearWheelName = stringResource(R.string.datepicker_year)
 
 
     Box(
@@ -130,7 +137,7 @@ fun WheelDatePicker(
                 val maxIndexDay = maxDay - 1
                 Log.d("TAG", "ssss maxDate: $maxDate _ maxIndexMonth: $maxIndexMonth")
                 Log.d("TAG", "ssss maxDate: $maxDate _ maxIndexDay: $maxIndexDay")
-                WheelView(modifier = Modifier.weight(7f),//.background(color = colorDarkError),
+                WheelView(modifier = Modifier.weight(7f).semantics { contentDescription = monthWheelName },
                     itemSize = DpSize(150.dp, height),
                     selection = maxOf(months.indexOf(selectedDate.month), 0),
                     maxIndex = maxIndexMonth,
@@ -152,7 +159,7 @@ fun WheelDatePicker(
                     })
 
                 key(days.size) {
-                    WheelView(modifier = Modifier.weight(2f),//.background(color = colorLightTextSecondary),
+                    WheelView(modifier = Modifier.weight(2f).semantics { contentDescription = dayWheelName },
                         itemSize = DpSize(150.dp, height),
                         selection = maxOf(days.indexOf(selectedDate.day), 0),
                         maxIndex = maxDay - 1,
@@ -174,7 +181,7 @@ fun WheelDatePicker(
                         })
                 }
 
-                WheelView(modifier = Modifier.weight(3f),//.background(color = colorBlue),
+                WheelView(modifier = Modifier.weight(3f).semantics { contentDescription = yearWheelName },
                     itemSize = DpSize(150.dp, height),
                     selection = years.indexOf(selectedDate.year),
                     itemCount = years.size,

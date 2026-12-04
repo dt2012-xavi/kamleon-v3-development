@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Names of the wheels for screen readers: on screen only their position tells them apart. -->
+    <string name="datepicker_month">Mes</string>
+    <string name="datepicker_day">Día</string>
+    <string name="datepicker_year">Año</string>
+    <string name="datepicker_decimals">Decimales</string>
+</resources>
