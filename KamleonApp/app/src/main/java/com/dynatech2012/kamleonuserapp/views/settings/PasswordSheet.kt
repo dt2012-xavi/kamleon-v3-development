@@ -109,7 +109,8 @@ class PasswordSheet : BottomSheetDialogFragment() {
                     // Shown next to the field that needs fixing.
                     is PasswordPolicyException -> newError = e.reason.messageRes()
                     is FirebaseAuthInvalidCredentialsException -> currentError = R.string.login_alert_description_wrong_pass
-                    else -> showError(connectionOr(e, response.errorMessage ?: getString(R.string.pwd_error_generic)))
+                    // Never the exception's own message: it is technical and in English.
+                    else -> showError(connectionOr(e, getString(R.string.pwd_error_generic)))
                 }
                 false
             }

@@ -1,6 +1,5 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
-import com.dynatech2012.kamleonuserapp.diagnostics.Problem
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.diagnostics.notSignedIn
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
@@ -90,11 +89,11 @@ class UserRepository(private val gate: NetworkGate) {
         val oldEmail = auth.currentUser?.email ?: return notSignedIn(Operation.AuthChangePassword, "No email")
         val credential = EmailAuthProvider.getCredential(oldEmail, oldPwd)
         return gate.safeCall(Operation.AuthChangePassword, CallKind.Action) {
-            if (auth.currentUser == null) Diagnostics.problem(Operation.AuthChangePassword, Problem.NOT_SIGNED_IN)
-            // Prompt the user to re-provide their sign-in credentials
-            auth.currentUser?.reauthenticate(credential)?.await()
-            auth.currentUser?.updatePassword(newPwd)?.await()
-            Unit
+            asSignedIn(auth.currentUser) { user ->
+                // Prompt the user to re-provide their sign-in credentials
+                user.reauthenticate(credential).await()
+                user.updatePassword(newPwd).await()
+            }
         }
     }
 
