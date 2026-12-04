@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.camera
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -14,7 +16,11 @@ import java.io.Closeable
  * main thread. It does not judge the codes; whoever receives them decides what to do. One ML Kit
  * client for its whole life: [close] it when done.
  */
-class QrCodeAnalyzer(private val onCode: (String) -> Unit) : ImageAnalysis.Analyzer, Closeable {
+class QrCodeAnalyzer(
+    private val onCode: (String) -> Unit,
+    /** A frame ML Kit could not read: without this the scanner just seems not to see the code. */
+    private val onError: (Exception) -> Unit = { Diagnostics.failure(Operation.QrRead, it) }
+) : ImageAnalysis.Analyzer, Closeable {
 
     private val scanner by lazy {
         BarcodeScanning.getClient(
@@ -28,6 +34,7 @@ class QrCodeAnalyzer(private val onCode: (String) -> Unit) : ImageAnalysis.Analy
         val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
         scanner.process(image)
             .addOnSuccessListener { codes -> codes.firstNotNullOfOrNull { it.rawValue }?.let(onCode) }
+            .addOnFailureListener(onError)
             // The next frame only arrives once this one is closed (keep-only-latest backpressure).
             .addOnCompleteListener { imageProxy.close() }
     }

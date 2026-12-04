@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.fragments
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.analytics.AppScreen
 import com.dynatech2012.kamleonuserapp.analytics.Analytics
 import android.Manifest
@@ -251,7 +253,7 @@ class TabFragment : BaseFragment<ActivityTabBinding>() {
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted: Boolean ->
-        if (!granted) DebugLog.d(TAG) { "Camera permission denied" }
+        Diagnostics.trail("permission.camera", mapOf("granted" to granted))
         // The scanner stays open either way: with the camera, or with the panel explaining it.
         if (scannerShown) refreshCameraAccess(askIfNeverAsked = false)
     }
@@ -313,7 +315,7 @@ class TabFragment : BaseFragment<ActivityTabBinding>() {
                 showQRIntroTheFirstTime()
             } catch (e: Exception) {
                 // No usable back camera (or it is taken): say so instead of a black screen.
-                DebugLog.e(TAG, e) { "startCamera: ${e.message}" }
+                Diagnostics.failure(Operation.CameraStart, e)
                 showCameraAccess(CameraAccess.NoCamera, cameraReady = false)
             }
         }, ContextCompat.getMainExecutor(requireContext()))
@@ -350,7 +352,11 @@ class TabFragment : BaseFragment<ActivityTabBinding>() {
 
     private fun toggleTorch() {
         val current = camera ?: return
-        current.cameraControl.enableTorch(current.cameraInfo.torchState.value != TorchState.ON)
+        val change = current.cameraControl.enableTorch(current.cameraInfo.torchState.value != TorchState.ON)
+        change.addListener(
+            { runCatching { change.get() }.onFailure { Diagnostics.failure(Operation.CameraTorch, it) } },
+            ContextCompat.getMainExecutor(requireContext())
+        )
     }
 
     private fun openAppSettings() {

@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.activities
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.viewmodels.ScanLinkState
 import com.dynatech2012.kamleonuserapp.fragments.TabFragment
 import android.Manifest
@@ -234,6 +235,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
 
     private val takePicture =
         registerForActivityResult(ActivityResultContracts.TakePicture()) { success: Boolean ->
+            Diagnostics.trail("photo.camera_result", mapOf("success" to success))
             if (success) {
                 // The image was saved into the given Uri -> do something with it
                 viewModel.setImageUri(currentImageUri)
@@ -244,6 +246,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { isGranted: Boolean ->
+            Diagnostics.trail("permission.camera", mapOf("granted" to isGranted))
             if (isGranted) {
                 DebugLog.i("Permission: ") { "Granted" }
                 takePicture.launch(currentImageUri)
@@ -295,7 +298,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
     private val requestNotificationPermissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
-        ) { _: Boolean ->
+        ) { granted: Boolean ->
+            Diagnostics.trail("permission.notifications", mapOf("granted" to granted))
             savePreferencesUserAskerForPermission()
         }
 

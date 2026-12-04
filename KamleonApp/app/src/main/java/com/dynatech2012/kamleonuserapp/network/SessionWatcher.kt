@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.network
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.dynatech2012.kamleonuserapp.viewmodels.ErrorCode
@@ -14,7 +16,10 @@ import com.dynatech2012.kamleonuserapp.viewmodels.errorCodeOf
  * [reset] belongs to whoever decides about the session next: the sign-out after the user was told, and
  * the startup check, which is the authority on a session at launch.
  */
-class SessionWatcher {
+class SessionWatcher(
+    /** Told once for each session the server ends. */
+    private val onEnded: (Exception) -> Unit = { Diagnostics.failure(Operation.SessionEnded, it) }
+) {
     private val _ended = MutableLiveData<ErrorCode?>(null)
     internal val ended: LiveData<ErrorCode?> = _ended
 
@@ -25,6 +30,7 @@ class SessionWatcher {
     fun report(failure: Exception) {
         if (reported) return
         reported = true
+        onEnded(failure)
         _ended.postValue(errorCodeOf(failure))
     }
 

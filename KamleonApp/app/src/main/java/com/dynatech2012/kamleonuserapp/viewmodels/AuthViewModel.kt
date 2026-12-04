@@ -1,7 +1,9 @@
 package com.dynatech2012.kamleonuserapp.viewmodels
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
+import com.dynatech2012.kamleonuserapp.diagnostics.DiagKey
 import android.os.SystemClock
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import android.text.TextUtils
 import timber.log.Timber
 import android.util.Patterns
@@ -66,7 +68,8 @@ class AuthViewModel @Inject constructor(
     private fun report(code: ErrorCode, e: Throwable) {
         // Only the code and the kind of failure: no account data.
         Timber.w("Error %s (%s)", code.label, e.javaClass.simpleName)
-        FirebaseCrashlytics.getInstance().setCustomKey("error_code", code.label)
+        Diagnostics.key(DiagKey.ErrorCode, code.label)
+        Diagnostics.failure(Operation.SessionStartup, e)
     }
     @Volatile
     var recoveringProfile = false
