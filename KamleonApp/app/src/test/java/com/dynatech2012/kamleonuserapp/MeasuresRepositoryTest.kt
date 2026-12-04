@@ -1,8 +1,10 @@
 package com.dynatech2012.kamleonuserapp
 
+import com.dynatech2012.kamleonuserapp.database.AverageDailyMeasureData
 import com.dynatech2012.kamleonuserapp.repositories.MeasuresRepository
 import com.dynatech2012.kamleonuserapp.repositories.SessionData
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -184,5 +186,45 @@ class MeasuresRepositoryTest {
         server.server = listOf(600_000_000L)
         repository().load()
         assertTrue(database.measures.rows.any { it.analysisDate == 600_000_000L })
+    }
+
+    private suspend fun storeDay(day: LocalDate, samples: Int, counted: Int) {
+        repeat(samples) { database.measures.rows += sampleAt(millisOf(day) + it) }
+        database.source.saveAverageDailyMeasures(arrayListOf(
+            AverageDailyMeasureData(70.0, 1f, 80, 60, 10.0, counted, 1.01f, 200.0, day.year, day.monthValue, day.dayOfMonth, millisOf(day))
+        ))
+    }
+
+    @Test fun aNewSampleBringsBackARecentAverageThatFellShort() = runTest {
+        val short = today.minusDays(3)
+        storeDay(short, samples = 2, counted = 1)
+        server.server = listOf(noon)
+        repository().load()
+        assertTrue(short in pending.days())
+        assertTrue(YearMonth.from(short) in pending.months())
+        assertTrue(short !in pending.daysSeen())
+    }
+
+    @Test fun aRecentDayMarkedAbsentIsAskedForAgain() = runTest {
+        val absent = today.minusDays(3)
+        database.measures.rows += sampleAt(millisOf(absent))
+        pending.markAbsentDays(setOf(absent))
+        server.server = listOf(noon)
+        repository().load()
+        assertTrue(absent in pending.days())
+        assertTrue(absent !in pending.absentDays())
+    }
+
+    @Test fun anOldShortAverageIsLeftAlone() = runTest {
+        storeDay(longAgo, samples = 2, counted = 1)
+        server.server = listOf(noon)
+        repository().load()
+        assertTrue(longAgo !in pending.days())
+    }
+
+    @Test fun withNoNewSampleNothingIsReviewed() = runTest {
+        storeDay(today.minusDays(3), samples = 2, counted = 1)
+        repository().load()
+        assertTrue(pending.days().isEmpty())
     }
 }

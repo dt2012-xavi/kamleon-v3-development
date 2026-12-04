@@ -6,10 +6,12 @@ import com.dynatech2012.kamleonuserapp.repositories.decodeSeen
 import com.dynatech2012.kamleonuserapp.repositories.encodeSeen
 import com.dynatech2012.kamleonuserapp.repositories.encodePeriods
 import com.dynatech2012.kamleonuserapp.repositories.givenUp
+import com.dynatech2012.kamleonuserapp.repositories.lacking
 import com.dynatech2012.kamleonuserapp.repositories.periodsToFetch
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FakePendingAverages : PendingAverages {
@@ -52,6 +54,12 @@ class PendingAveragesTest {
             mapOf(monday to 5L),
             decodeSeen(encodeSeen(mapOf(monday to 5L)) + ",junk,2026-12-01=x", LocalDate::parse)
         )
+
+    @Test fun anAverageThatCountsFewerSamplesIsLacking() =
+        assertEquals(setOf(monday, tuesday), lacking(mapOf(monday to 2, tuesday to 1), mapOf(monday to 1)))
+
+    @Test fun anAverageThatCountsThemAllIsNot() =
+        assertTrue(lacking(mapOf(monday to 2), mapOf(monday to 3)).isEmpty())
 
     @Test fun daysWithSamplesAndNoAverageAreRecovered() =
         assertEquals(listOf(tuesday), periodsToFetch(emptySet(), setOf(monday, tuesday), setOf(monday)))

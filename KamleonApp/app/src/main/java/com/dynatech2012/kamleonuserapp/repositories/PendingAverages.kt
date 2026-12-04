@@ -51,6 +51,13 @@ internal fun <T : Comparable<in T>> periodsToFetch(
 internal fun <T : Comparable<in T>> givenUp(missing: Set<T>, pending: Set<T>, recentFrom: T): Set<T> =
     missing.filterNot { it in pending && it >= recentFrom }.toSet()
 
+/**
+ * Of the periods the phone has [samples] of, those whose average counts fewer of them ([averaged]), or
+ * is not there at all.
+ */
+internal fun <T> lacking(samples: Map<T, Int>, averaged: Map<T, Int>): Set<T> =
+    samples.filter { (period, count) -> (averaged[period] ?: 0) < count }.keys
+
 /** How long the server is assumed to take to recompute an average after a sample arrives. */
 private const val AVERAGE_SETTLE_MS = 10 * 60 * 1000L
 

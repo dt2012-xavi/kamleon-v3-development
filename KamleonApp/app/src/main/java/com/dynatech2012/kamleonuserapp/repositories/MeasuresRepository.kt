@@ -83,6 +83,7 @@ class MeasuresRepository(
                         // Another load may have saved some of them since this one read the database.
                         val saved = database.getAllMeasures().dataValue.orEmpty()
                         database.saveMeasures(ArrayList(mergeMeasures(saved, merged.fresh).fresh))
+                        reviewRecentAverages(merged.all)
                     }
                     keep(epoch, merged.all)
                 }
@@ -178,6 +179,25 @@ class MeasuresRepository(
         }
         noteAverages("monthly", months.size, averages.size, missing.size)
         return if (kept) response else Response.Success(ArrayList())
+    }
+
+    /**
+     * A sample arriving is the chance to catch up: the recent days and months whose average is missing, or
+     * counts fewer samples than the phone has, are asked for again, even if the server had none before.
+     */
+    private suspend fun reviewRecentAverages(all: List<MeasureData>) {
+        val from = recentDay()
+        val days = all.map { dayOf(it) }.filter { it >= from }.groupingBy { it }.eachCount()
+        val recentMonths = days.keys.mapTo(HashSet()) { YearMonth.from(it) }
+        val months = all.map { YearMonth.from(dayOf(it)) }.filter { it in recentMonths }.groupingBy { it }.eachCount()
+        val shortDays = lacking(days, database.getAllAverageDailyMeasures().dataValue.orEmpty()
+            .associate { LocalDate.of(it.year, it.month, it.day) to it.num })
+        val shortMonths = lacking(months, database.getAllAverageMonthlyMeasures().dataValue.orEmpty()
+            .associate { YearMonth.of(it.year, it.month) to it.num })
+        pending.addDays(shortDays)
+        pending.forgetAbsentDays(shortDays)
+        pending.addMonths(shortMonths)
+        pending.forgetAbsentMonths(shortMonths)
     }
 
     /** Notes when the app got the recent ones of [fresh]: the server may have got them long after they were taken. */
