@@ -89,9 +89,8 @@ class NetworkGate(
             Timber.w("%s call failed: %s", kind, e.javaClass.simpleName)
             val ended = endsSession(e)
             // An ended session is reported once, by whoever is told of it. At the login there is
-            // no session yet, so there the failure is the call's.
-            if (!ended || operation == Operation.AuthSignIn) onCallFailed(operation, e)
-            if (ended) onSessionEnded(operation, e)
+            // no session yet: there the failure is only the call's.
+            if (ended && operation != Operation.AuthSignIn) onSessionEnded(operation, e) else onCallFailed(operation, e)
             Result.failure(e)
         }
     }

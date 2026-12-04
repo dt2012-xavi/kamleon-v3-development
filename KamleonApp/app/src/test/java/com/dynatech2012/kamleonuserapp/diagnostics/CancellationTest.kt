@@ -2,8 +2,10 @@ package com.dynatech2012.kamleonuserapp.diagnostics
 
 import android.annotation.SuppressLint
 import androidx.camera.core.CameraControl
+import com.dynatech2012.kamleonuserapp.repositories.Response
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,6 +42,21 @@ class CancellationTest {
         val thrown = runCatching { bestEffort(Operation.InvitationsName) { throw CancellationException("closed") } }
         assertTrue(thrown.exceptionOrNull() is CancellationException)
         assertTrue(fake.records.isEmpty())
+    }
+
+    /** The invitation is already accepted: tidying up afterwards cannot turn that into a failure. */
+    @Test fun stepsThatNeverEndDoNotUndoWhatWasDone() = runTest {
+        val answer = afterwards(Response.Success("accepted"), 50, Operation.InvitationsRebuildMember) { awaitCancellation() }
+        assertEquals(Response.Success(Unit), answer)
+        assertEquals("invitations.rebuild_member NOT_CONFIRMED", fake.records.single().message)
+    }
+
+    @Test fun afterAFailureNothingMoreIsDone() = runTest {
+        var done = false
+        val failure = Response.Failure(IllegalStateException())
+        val answer = afterwards<String>(failure, 50, Operation.InvitationsRebuildMember) { done = true }
+        assertEquals(failure, answer)
+        assertEquals(false, done)
     }
 
     @Test fun aFailedStepIsReportedAndSwallowed() = runTest {

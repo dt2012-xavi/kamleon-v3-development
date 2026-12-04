@@ -20,10 +20,7 @@ import com.dynatech2012.kamleonuserapp.viewmodels.errorCodeOf
 class SessionWatcher(
     /** Told once for each session the server ends. */
     private val onEnded: (Operation, Exception) -> Unit = { operation, e ->
-        // A refused sign-in is already reported as such.
-        if (operation != Operation.AuthSignIn) {
-            Diagnostics.failure(Operation.SessionEnded, e, mapOf(Detail.SOURCE to operation))
-        }
+        Diagnostics.failure(Operation.SessionEnded, e, mapOf(Detail.SOURCE to operation))
     }
 ) {
     private val _ended = MutableLiveData<ErrorCode?>(null)

@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.afterwards
 import com.dynatech2012.kamleonuserapp.diagnostics.bestEffort
 import com.dynatech2012.kamleonuserapp.diagnostics.parseReporting
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
@@ -83,27 +84,38 @@ class InvitationsDataSource @Inject constructor(
      * user and the invitation is marked accepted. Afterwards, on a best-effort basis, other accepted
      * invitations to the same team with another role are removed and the user's `member` is rebuilt.
      */
-    suspend fun accept(id: String): Response<Unit> = gate.safeCall(Operation.InvitationAccept, CallKind.Action) {
-        val invitationRef = db.collection(INVITATIONS_COLLECTION).document(id)
-        val userRef = db.collection(USERS_COLLECTION).document(uid)
-        val userEmail = email
-        val accepted = db.runTransaction { tx ->
-            val invitationDoc = tx.get(invitationRef)
-            val userDoc = tx.get(userRef)
-            if (!invitationDoc.exists()) throw InvitationException(Reason.NOT_FOUND)
-            val invitation = record(invitationDoc)
-            InvitationRules.checkAcceptable(invitation, userEmail, now())
-            if (!userDoc.exists()) throw InvitationException(Reason.USER_NOT_FOUND)
-            val field = InvitationRules.permissionField(invitation) ?: throw InvitationException(Reason.UNKNOWN_ROLE)
-            val entry = InvitationRules.permissionEntry(invitation, userDoc.get("teamsPermissions") as? Map<*, *>)
-            tx.update(userRef, field, entry)
-            tx.update(invitationRef, mapOf("status" to "accepted", "dateAccepted" to FieldValue.serverTimestamp()))
-            invitation
-        }.await()
-        if (InvitationRules.isTeamRole(accepted.userRole)) removeOtherTeamRoles(accepted, userEmail)
-        rebuildMember(userRef)
-        Unit
+    suspend fun accept(id: String): Response<Unit> {
+        val accepted = gate.safeCall(Operation.InvitationAccept, CallKind.Action) {
+            val invitationRef = db.collection(INVITATIONS_COLLECTION).document(id)
+            val userRef = db.collection(USERS_COLLECTION).document(uid)
+            val userEmail = email
+            val invitation = db.runTransaction { tx ->
+                val invitationDoc = tx.get(invitationRef)
+                val userDoc = tx.get(userRef)
+                if (!invitationDoc.exists()) throw InvitationException(Reason.NOT_FOUND)
+                val invitation = record(invitationDoc)
+                InvitationRules.checkAcceptable(invitation, userEmail, now())
+                if (!userDoc.exists()) throw InvitationException(Reason.USER_NOT_FOUND)
+                val field = InvitationRules.permissionField(invitation) ?: throw InvitationException(Reason.UNKNOWN_ROLE)
+                val entry = InvitationRules.permissionEntry(invitation, userDoc.get("teamsPermissions") as? Map<*, *>)
+                tx.update(userRef, field, entry)
+                tx.update(invitationRef, mapOf("status" to "accepted", "dateAccepted" to FieldValue.serverTimestamp()))
+                invitation
+            }.await()
+            Accepted(invitation, userRef, userEmail)
+        }
+        // The invitation is accepted by now: what follows tidies up and cannot say otherwise.
+        return afterwards(accepted, FOLLOW_UP_TIMEOUT_MS, Operation.InvitationsRebuildMember) { done ->
+            if (InvitationRules.isTeamRole(done.invitation.userRole)) removeOtherTeamRoles(done.invitation, done.userEmail)
+            rebuildMember(done.userRef)
+        }
     }
+
+    private class Accepted(
+        val invitation: InvitationRecord,
+        val userRef: com.google.firebase.firestore.DocumentReference,
+        val userEmail: String
+    )
 
     /** Marks these pending invitations as seen, so they no longer show the dot. */
     suspend fun markRead(ids: List<String>) {
@@ -163,4 +175,8 @@ class InvitationsDataSource @Inject constructor(
 
     private fun record(doc: DocumentSnapshot): InvitationRecord =
         InvitationRecord.from(doc.id, doc.data ?: emptyMap()) { (it as? Timestamp)?.seconds }
+
+    private companion object {
+        const val FOLLOW_UP_TIMEOUT_MS = 10_000L
+    }
 }

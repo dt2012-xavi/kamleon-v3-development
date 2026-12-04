@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.diagnostics
 
+import com.dynatech2012.kamleonuserapp.viewmodels.errorCodeOf
 import java.util.concurrent.ExecutionException
 import androidx.camera.core.CameraControl
 import com.dynatech2012.kamleonuserapp.repositories.MissingAverageException
@@ -42,6 +43,14 @@ internal fun reportingOf(operation: Operation, error: Throwable, online: Boolean
     error is InvitationException && error.noLongerValid -> Reporting.TRAIL_ONLY
     else -> Reporting.RECORD
 }
+
+/** The code the person is shown when the failure is one of the account or its session. */
+internal fun errorCodeFor(operation: Operation, error: Throwable): String? =
+    if (error is Exception && (operation == Operation.ProfileRead || operation == Operation.SessionEnded)) {
+        errorCodeOf(error).label
+    } else {
+        null
+    }
 
 /** The service's own name for the failure; never its message. */
 internal fun failureCodeOf(error: Throwable): String = when (error) {

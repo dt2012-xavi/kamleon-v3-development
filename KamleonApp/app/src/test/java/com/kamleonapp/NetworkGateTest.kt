@@ -193,9 +193,15 @@ class NetworkGateTest {
     /** At the login there is no session yet: what fails is the sign-in, and it is told as one. */
     @Test fun aRefusedSignInIsReportedAsTheSignIn() = runTest {
         val failed = mutableListOf<Operation>()
-        val gate = NetworkGate(monitor, endsSession = { it is Ended }, onCallFailed = { op, _ -> failed += op })
+        val ended = mutableListOf<Operation>()
+        val gate = NetworkGate(
+            monitor, onSessionEnded = { op, _ -> ended += op }, endsSession = { it is Ended },
+            onCallFailed = { op, _ -> failed += op }
+        )
         gate.safeCall<Int>(Operation.AuthSignIn, CallKind.Action) { throw Ended() }
         assertEquals(listOf(Operation.AuthSignIn), failed)
+        // Telling of it would leave the watcher believing the next session already ended.
+        assertTrue(ended.isEmpty())
     }
 
     @Test fun theSessionEndAlsoComesFromCallsThatReturnNothing() = runTest {

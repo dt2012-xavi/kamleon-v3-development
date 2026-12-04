@@ -49,6 +49,8 @@ object Diagnostics {
         val details = detailsOf(detail)
         note(it, "fail", description, details)
         if (reporting == Reporting.RECORD) {
+            // Set before recording: the keys are kept as they stand at that moment.
+            errorCodeFor(operation, error)?.let { code -> it.setKey(DiagKey.ErrorCode.id, code) }
             record(it, description, details, operation) { sanitized(operation, error) }
         }
     }

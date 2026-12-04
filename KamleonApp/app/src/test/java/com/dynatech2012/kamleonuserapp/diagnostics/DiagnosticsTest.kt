@@ -63,6 +63,14 @@ class DiagnosticsTest {
         assertTrue(fake.lines.isEmpty())
     }
 
+    /** Support matches a person's report by the code they were shown. */
+    @Test fun theFailuresBehindAnErrorCodeCarryIt() {
+        Diagnostics.key(DiagKey.ErrorCode, "KL-AND-101")
+        Diagnostics.failure(Operation.ProfileRead, IllegalStateException())
+        Diagnostics.failure(Operation.SessionEnded, IllegalArgumentException())
+        assertEquals(listOf("KL-AND-110", "KL-AND-110"), fake.keysAtRecord.map { it["error_code"] })
+    }
+
     @Test fun differentOperationsAreDifferentFailures() {
         Diagnostics.failure(Operation.MeasuresFetch, IllegalStateException())
         Diagnostics.failure(Operation.ProfileRead, IllegalStateException())
