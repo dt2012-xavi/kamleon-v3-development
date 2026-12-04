@@ -14,20 +14,33 @@ interface PendingAverages {
     fun months(): Set<YearMonth>
     fun addMonths(added: Set<YearMonth>)
     fun removeMonths(done: Set<YearMonth>)
+
+    /** The periods the server has no average for: not asked for again until a new sample changes them. */
+    fun absentDays(): Set<LocalDate>
+    fun markAbsentDays(added: Set<LocalDate>)
+    fun forgetAbsentDays(done: Set<LocalDate>)
+    fun absentMonths(): Set<YearMonth>
+    fun markAbsentMonths(added: Set<YearMonth>)
+    fun forgetAbsentMonths(done: Set<YearMonth>)
 }
 
-private const val MAX_PERIODS_PER_LOAD = 90
-
 /**
- * What to ask for now: the [pending] periods and those with samples ([measured]) but no [stored]
- * average, which recovers averages lost before. The newest first, [limit] at most.
+ * What to ask for now, the newest first: the [pending] periods, and those with samples ([measured]) but
+ * no [stored] average, which recovers averages lost before, unless known to be [absent].
  */
 internal fun <T : Comparable<in T>> periodsToFetch(
     pending: Set<T>,
     measured: Set<T>,
     stored: Set<T>,
-    limit: Int = MAX_PERIODS_PER_LOAD
-): List<T> = (pending + (measured - stored)).sortedWith { a, b -> b.compareTo(a) }.take(limit)
+    absent: Set<T> = emptySet()
+): List<T> = (pending + (measured - stored - absent)).sortedWith { a, b -> b.compareTo(a) }
+
+/**
+ * Of the periods the server had no average for, the ones to stop asking about: all but those a new
+ * sample is [pending] on and are recent enough ([recentFrom] or later) for the server to be computing.
+ */
+internal fun <T : Comparable<in T>> givenUp(missing: Set<T>, pending: Set<T>, recentFrom: T): Set<T> =
+    missing.filterNot { it in pending && it >= recentFrom }.toSet()
 
 internal fun encodePeriods(periods: Set<Any>): String = periods.joinToString(",")
 

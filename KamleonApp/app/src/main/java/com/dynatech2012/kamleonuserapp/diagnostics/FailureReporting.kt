@@ -25,8 +25,9 @@ enum class Reporting { RECORD, TRAIL_ONLY, IGNORE }
  */
 internal fun reportingOf(operation: Operation, error: Throwable, online: Boolean): Reporting = when {
     error is CancellationException -> Reporting.IGNORE
+    // Not a failure; the averages note how many were missing, once for the batch.
+    error is MissingAverageException -> Reporting.IGNORE
     error is NetworkUnavailableException -> Reporting.TRAIL_ONLY
-    error is MissingAverageException -> Reporting.TRAIL_ONLY
     !online && error is Exception && error.isConnectionProblem() -> Reporting.TRAIL_ONLY
     error is FirebaseAuthInvalidCredentialsException ||
         error is FirebaseAuthUserCollisionException ||

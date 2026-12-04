@@ -21,10 +21,18 @@ class SessionData @Inject constructor() {
 
     fun epoch(): Int = current
 
-    /** Ends the current session and deletes what it left; nothing of it can be saved afterwards. */
+    /**
+     * Ends the current session: [block] deletes what it left and signs out. Nothing loaded before or
+     * while it runs can be saved afterwards.
+     */
     suspend fun clear(block: suspend () -> Unit) = mutex.withLock {
         current++
-        block()
+        try {
+            block()
+        } finally {
+            // Again: a load that started meanwhile still belongs to the session that is ending.
+            current++
+        }
     }
 
     /** Runs [block] only if the session that took [epoch] is still the current one; says whether it did. */

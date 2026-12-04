@@ -3,6 +3,7 @@ package com.dynatech2012.kamleonuserapp
 import com.dynatech2012.kamleonuserapp.repositories.PendingAverages
 import com.dynatech2012.kamleonuserapp.repositories.decodePeriods
 import com.dynatech2012.kamleonuserapp.repositories.encodePeriods
+import com.dynatech2012.kamleonuserapp.repositories.givenUp
 import com.dynatech2012.kamleonuserapp.repositories.periodsToFetch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -18,6 +19,14 @@ class FakePendingAverages : PendingAverages {
     override fun months(): Set<YearMonth> = months.toSet()
     override fun addMonths(added: Set<YearMonth>) { months += added }
     override fun removeMonths(done: Set<YearMonth>) { months -= done }
+    private val absentDays = mutableSetOf<LocalDate>()
+    private val absentMonths = mutableSetOf<YearMonth>()
+    override fun absentDays(): Set<LocalDate> = absentDays.toSet()
+    override fun markAbsentDays(added: Set<LocalDate>) { absentDays += added }
+    override fun forgetAbsentDays(done: Set<LocalDate>) { absentDays -= done }
+    override fun absentMonths(): Set<YearMonth> = absentMonths.toSet()
+    override fun markAbsentMonths(added: Set<YearMonth>) { absentMonths += added }
+    override fun forgetAbsentMonths(done: Set<YearMonth>) { absentMonths -= done }
 }
 
 class PendingAveragesTest {
@@ -36,11 +45,28 @@ class PendingAveragesTest {
     @Test fun aNewSampleRefreshesAnExistingAverage() =
         assertEquals(listOf(tuesday), periodsToFetch(setOf(tuesday), setOf(tuesday), setOf(tuesday)))
 
-    @Test fun atMostNinetyPeriodsPerLoadNewestFirst() {
-        val days = (0L until 200L).map { monday.minusDays(it) }.toSet()
+    /** As before this change: a new phone gets all its averages in the first load, the newest first. */
+    @Test fun everyPeriodIsAskedForAtOnceNewestFirst() {
+        val days = (0L until 400L).map { monday.minusDays(it) }.toSet()
         val asked = periodsToFetch(emptySet(), days, emptySet())
-        assertEquals(90, asked.size)
+        assertEquals(400, asked.size)
         assertEquals(monday, asked.first())
+    }
+
+    @Test fun aDayKnownToHaveNoAverageIsNotRecoveredAgain() =
+        assertEquals(emptyList<LocalDate>(), periodsToFetch(emptySet(), setOf(monday), emptySet(), absent = setOf(monday)))
+
+    @Test fun aNewSampleAsksForADayThatHadNoAverage() =
+        assertEquals(listOf(monday), periodsToFetch(setOf(monday), setOf(monday), emptySet(), absent = setOf(monday)))
+
+    @Test fun aMissingAverageIsGivenUpUnlessTheServerMayStillBeComputingIt() {
+        val old = monday.minusDays(40)
+        val recentFrom = monday.minusDays(7)
+        // Owed by a new sample and recent: asked again. Old, or only found by the recovery: given up.
+        assertEquals(
+            setOf(old, tuesday),
+            givenUp(missing = setOf(old, monday, tuesday), pending = setOf(old, monday), recentFrom = recentFrom)
+        )
     }
 
     @Test fun periodsSurviveBeingWrittenDown() {

@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import java.util.concurrent.ConcurrentHashMap
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import java.time.YearMonth
 import java.time.LocalDate
 import java.time.Instant
@@ -61,6 +63,8 @@ class MeasuresRepository @Inject constructor(
                         val days = merged.fresh.mapTo(HashSet()) { dayOf(it) }
                         pending.addDays(days)
                         pending.addMonths(days.mapTo(HashSet()) { YearMonth.from(it) })
+                        pending.forgetAbsentDays(days)
+                        pending.forgetAbsentMonths(days.mapTo(HashSet()) { YearMonth.from(it) })
                         database.saveMeasures(ArrayList(merged.fresh))
                     }
                     stored = merged.all
@@ -110,20 +114,20 @@ class MeasuresRepository @Inject constructor(
     suspend fun getUserDailyAverages(userId: String?, epoch: Int): Response<ArrayList<AverageDailyMeasureData>> {
         val have = database.getAllAverageDailyMeasures().dataValue.orEmpty()
             .mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) }
-        val days = periodsToFetch(pending.days(), stored.mapTo(HashSet()) { dayOf(it) }, have)
+        val days = periodsToFetch(pending.days(), stored.mapTo(HashSet()) { dayOf(it) }, have, pending.absentDays())
         if (days.isEmpty()) return Response.Success(ArrayList())
-        val response = realtime.getDaysAverages(userId, days)
-        if (response.isSuccess) {
-            val averages = response.dataValue
-            if (averages?.isNotEmpty() == true) {
-                val kept = session.write(epoch) {
-                    saveNewAverageDailyMeasuresToDB(averages)
-                    pending.removeDays(averages.mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) })
-                }
-                if (!kept) return Response.Success(ArrayList())
-            }
+        val missing: MutableSet<LocalDate> = ConcurrentHashMap.newKeySet()
+        val response = realtime.getDaysAverages(userId, days) { missing += it }
+        val averages = response.dataValue.orEmpty()
+        val kept = session.write(epoch) {
+            if (averages.isNotEmpty()) saveNewAverageDailyMeasuresToDB(averages)
+            pending.removeDays(averages.mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) })
+            val gone = givenUp(missing, pending.days(), recentDay())
+            pending.removeDays(gone)
+            pending.markAbsentDays(gone)
         }
-        return response
+        noteAverages("daily", days.size, averages.size, missing.size)
+        return if (kept) response else Response.Success(ArrayList())
     }
 
     private suspend fun saveNewAverageDailyMeasuresToDB(measureDataList: List<AverageDailyMeasureData?>?) {
@@ -136,21 +140,30 @@ class MeasuresRepository @Inject constructor(
     suspend fun getUserMonthlyAverages(userId: String?, epoch: Int): Response<ArrayList<AverageMonthlyMeasureData>> {
         val have = database.getAllAverageMonthlyMeasures().dataValue.orEmpty()
             .mapTo(HashSet()) { YearMonth.of(it.year, it.month) }
-        val months = periodsToFetch(pending.months(), stored.mapTo(HashSet()) { YearMonth.from(dayOf(it)) }, have)
+        val months = periodsToFetch(
+            pending.months(), stored.mapTo(HashSet()) { YearMonth.from(dayOf(it)) }, have, pending.absentMonths()
+        )
         if (months.isEmpty()) return Response.Success(ArrayList())
-        val response = realtime.getMonthsAverages(userId, months.map { it.atDay(1) })
-        if (response.isSuccess) {
-            val averages = response.dataValue
-            if (averages?.isNotEmpty() == true) {
-                val kept = session.write(epoch) {
-                    saveNewAverageMonthlyMeasuresToDB(averages)
-                    pending.removeMonths(averages.mapTo(HashSet()) { YearMonth.of(it.year, it.month) })
-                }
-                if (!kept) return Response.Success(ArrayList())
-            }
+        val missing: MutableSet<YearMonth> = ConcurrentHashMap.newKeySet()
+        val response = realtime.getMonthsAverages(userId, months.map { it.atDay(1) }) { missing += YearMonth.from(it) }
+        val averages = response.dataValue.orEmpty()
+        val kept = session.write(epoch) {
+            if (averages.isNotEmpty()) saveNewAverageMonthlyMeasuresToDB(averages)
+            pending.removeMonths(averages.mapTo(HashSet()) { YearMonth.of(it.year, it.month) })
+            val gone = givenUp(missing, pending.months(), YearMonth.from(recentDay()))
+            pending.removeMonths(gone)
+            pending.markAbsentMonths(gone)
         }
-        return response
+        noteAverages("monthly", months.size, averages.size, missing.size)
+        return if (kept) response else Response.Success(ArrayList())
     }
+
+    /** From this day on, a missing average that a new sample is owed may still be on its way. */
+    private fun recentDay(): LocalDate = LocalDate.now().minusDays(AVERAGE_WAIT_DAYS)
+
+    /** One line for the whole batch: a line for each read would push everything else out of the trail. */
+    private fun noteAverages(kind: String, asked: Int, read: Int, missing: Int) =
+        Diagnostics.trail("averages $kind", mapOf("asked" to asked, "read" to read, "missing" to missing))
 
     private fun dayOf(measure: MeasureData): LocalDate =
         Instant.ofEpochMilli(measure.analysisDate).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -163,6 +176,8 @@ class MeasuresRepository @Inject constructor(
     }
 
     companion object {
+        /** How long the server is given to compute the average a new sample changed. */
+        private const val AVERAGE_WAIT_DAYS = 7L
         val TAG = MeasuresRepository::class.simpleName
     }
 }

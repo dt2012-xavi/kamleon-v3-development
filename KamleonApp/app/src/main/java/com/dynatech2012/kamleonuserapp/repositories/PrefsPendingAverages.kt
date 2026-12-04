@@ -1,6 +1,8 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
 import android.content.Context
+import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_ABSENT_AVERAGE_DAYS
+import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_ABSENT_AVERAGE_MONTHS
 import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_PENDING_AVERAGE_DAYS
 import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_PENDING_AVERAGE_MONTHS
 import com.dynatech2012.kamleonuserapp.utils.SharedPrefUtil
@@ -15,6 +17,12 @@ class PrefsPendingAverages(private val context: Context) : PendingAverages {
     override fun months(): Set<YearMonth> = decodePeriods(read(PREF_PENDING_AVERAGE_MONTHS), YearMonth::parse)
     override fun addMonths(added: Set<YearMonth>) = write(PREF_PENDING_AVERAGE_MONTHS, months() + added)
     override fun removeMonths(done: Set<YearMonth>) = write(PREF_PENDING_AVERAGE_MONTHS, months() - done)
+    override fun absentDays(): Set<LocalDate> = decodePeriods(read(PREF_ABSENT_AVERAGE_DAYS), LocalDate::parse)
+    override fun markAbsentDays(added: Set<LocalDate>) = write(PREF_ABSENT_AVERAGE_DAYS, absentDays() + added)
+    override fun forgetAbsentDays(done: Set<LocalDate>) = write(PREF_ABSENT_AVERAGE_DAYS, absentDays() - done)
+    override fun absentMonths(): Set<YearMonth> = decodePeriods(read(PREF_ABSENT_AVERAGE_MONTHS), YearMonth::parse)
+    override fun markAbsentMonths(added: Set<YearMonth>) = write(PREF_ABSENT_AVERAGE_MONTHS, absentMonths() + added)
+    override fun forgetAbsentMonths(done: Set<YearMonth>) = write(PREF_ABSENT_AVERAGE_MONTHS, absentMonths() - done)
 
     private fun read(key: String) = SharedPrefUtil(context).getString(key, null)
     private fun write(key: String, periods: Set<Any>) = SharedPrefUtil(context).saveString(key, encodePeriods(periods))

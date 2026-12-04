@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.diagnostics
 
+import com.dynatech2012.kamleonuserapp.repositories.MissingAverageException
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import org.junit.After
@@ -35,6 +36,20 @@ class DiagnosticsTest {
         assertEquals(1, fake.records.size)
         assertEquals("20", fake.keys["failures"])
         assertEquals("measures.fetch IllegalStateException none", fake.keys["last_failure"])
+    }
+
+    /** The trail holds 64 kB: a failure per camera frame must not push out what led to it. */
+    @Test fun repeatsDoNotFloodTheTrail() {
+        repeat(100) { Diagnostics.failure(Operation.QrRead, IllegalStateException()) }
+        assertEquals(7, fake.lines.size)
+        assertEquals("repeat 64 qr.read IllegalStateException none", fake.lines.last())
+    }
+
+    @Test fun readingTheAveragesOneByOneLeavesNoLines() {
+        Diagnostics.call(Operation.MeasuresDaily, 5)
+        Diagnostics.call(Operation.MeasuresMonthly, 5)
+        Diagnostics.failure(Operation.MeasuresDaily, MissingAverageException())
+        assertTrue(fake.lines.isEmpty())
     }
 
     @Test fun differentOperationsAreDifferentFailures() {

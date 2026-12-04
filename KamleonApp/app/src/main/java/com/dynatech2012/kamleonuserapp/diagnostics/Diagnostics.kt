@@ -18,8 +18,9 @@ object Diagnostics {
     private var backend: CrashBackend? = null
     private var isOnline: () -> Boolean = { true }
 
-    /** How often each kind of failure happened in this process: each one is recorded only once. */
+    /** How often each kind of failure happened in this process, and which were already recorded. */
     private val seen = HashMap<String, Int>()
+    private val recorded = HashSet<String>()
     private var failures = 0
 
     @Synchronized
@@ -33,8 +34,12 @@ object Diagnostics {
         it.log(line(event, props.map { (name, value) -> "$name=$value" }))
     }
 
-    /** A remote call that worked. */
-    fun call(operation: Operation, millis: Long) = trail("call ${operation.id} ok ${millis}ms")
+    /** A remote call that worked. The averages are read one by one, so they note each batch instead. */
+    fun call(operation: Operation, millis: Long) {
+        if (operation != Operation.MeasuresDaily && operation != Operation.MeasuresMonthly) {
+            trail("call ${operation.id} ok ${millis}ms")
+        }
+    }
 
     /** An exception the app handled. */
     fun failure(operation: Operation, error: Throwable, detail: Map<Detail, Any> = emptyMap()) = safely {
@@ -42,7 +47,7 @@ object Diagnostics {
         if (reporting == Reporting.IGNORE) return@safely
         val description = describe(operation, error)
         val details = detailsOf(detail)
-        it.log(line("fail $description", details.map { (name, value) -> "$name=$value" }))
+        note(it, "fail", description, details)
         if (reporting == Reporting.RECORD) {
             record(it, description, details, operation) { sanitized(operation, error) }
         }
@@ -52,7 +57,7 @@ object Diagnostics {
     fun problem(operation: Operation, problem: Problem, detail: Map<Detail, Any> = emptyMap()) = safely {
         val description = "${operation.id} ${problem.name}"
         val details = detailsOf(detail)
-        it.log(line("problem $description", details.map { (name, value) -> "$name=$value" }))
+        note(it, "problem", description, details)
         record(it, description, details, operation) {
             val here = Throwable().stackTrace
             HandledFailure(description, null).also { failure ->
@@ -69,7 +74,19 @@ object Diagnostics {
         backend = null
         isOnline = { true }
         seen.clear()
+        recorded.clear()
         failures = 0
+    }
+
+    /**
+     * The first time with its details; repeats only as they double. The trail holds 64 kB, and a
+     * failure on every camera frame would push out everything that led to it.
+     */
+    private fun note(backend: CrashBackend, kind: String, description: String, details: Map<String, String>) {
+        val times = (seen[description] ?: 0) + 1
+        seen[description] = times
+        if (times == 1) backend.log(line("$kind $description", details.map { (name, value) -> "$name=$value" }))
+        else if (times and (times - 1) == 0) backend.log("repeat $times $description")
     }
 
     private fun record(
@@ -79,14 +96,11 @@ object Diagnostics {
         operation: Operation,
         error: () -> Throwable
     ) {
-        val times = (seen[description] ?: 0) + 1
-        seen[description] = times
         failures++
         backend.setKey(DiagKey.Failures.id, failures.toString())
         backend.setKey(DiagKey.LastFailure.id, description)
         // Crashlytics keeps only the latest few: a failure that repeats must not push out the rest.
-        if (times == 1) backend.record(error(), mapOf("operation" to operation.id) + details)
-        else backend.log("repeat $times $description")
+        if (recorded.add(description)) backend.record(error(), mapOf("operation" to operation.id) + details)
     }
 
     private fun detailsOf(detail: Map<Detail, Any>): Map<String, String> = detail.entries.associate { (key, value) ->

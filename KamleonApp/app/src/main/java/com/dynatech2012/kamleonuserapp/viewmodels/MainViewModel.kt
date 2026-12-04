@@ -134,10 +134,9 @@ class MainViewModel @Inject constructor(
 
     fun logout() {
         viewModelScope.launch(Dispatchers.IO) {
-            sessionCleaner.clearLocalData()
             // Synchronous: there is no session left once it returns, so the screen is told only
             // after the sign-out and can never open the startup check while still signed in.
-            userRepository.logout()
+            sessionCleaner.clearLocalData { userRepository.logout() }
             watcher.reset()
             logoutStatus.postValue(true)
         }

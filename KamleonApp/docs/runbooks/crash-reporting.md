@@ -21,7 +21,7 @@ Contraseñas, PIN o hashes, tokens, FID, email, nombre, UID, IDs de unidad, sesi
 1. **Agrupación:** los errores capturados se agrupan por un primer marco sintético, `kamleon.<operación>`, con el código del servicio (o el problema) como método.
 2. **Título:** `<operación> <clase> <código>` o `<operación> <PROBLEMA>`.
 3. **Claves:** `last_failure` y `failures` dicen qué falló antes y cuántas veces; `error_code` es el código `KL-AND-xxx` que ve la persona ([error-codes.md](error-codes.md)).
-4. **Registros:** el rastro, en orden. `repeat N …` significa que ese fallo ya se registró en esta ejecución.
+4. **Registros:** el rastro, en orden. `repeat N …` es la enésima vez que pasa en esta ejecución; solo se anota al doblarse (2, 4, 8…).
 
 ## Operaciones
 
@@ -49,7 +49,7 @@ Pantallas (`screen <destino>`), hojas (`sheet <clave> shown|resultado`), eventos
 
 ## Qué se registra y qué solo deja rastro
 
-Solo rastro: sin red, credenciales erróneas, email ya registrado, contraseña débil, demasiados intentos, usuario inexistente al entrar, invitación ya respondida o caducada, y día o mes sin media. Una corrutina cancelada no es nada. Todo lo demás se registra, **una vez por firma y ejecución**.
+Solo rastro: sin red, credenciales erróneas, email ya registrado, contraseña débil, demasiados intentos, usuario inexistente al entrar, invitación ya respondida o caducada. Una corrutina cancelada o un día o mes sin media no son nada; las medias dejan una línea por tanda (`averages daily asked=… read=… missing=…`). Todo lo demás se registra, **una vez por firma y ejecución**.
 
 ## Límites de Crashlytics
 

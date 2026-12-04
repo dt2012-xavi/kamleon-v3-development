@@ -21,6 +21,9 @@ object PreferenceConstants {
     /** The days and months whose average is still to be fetched. */
     const val PREF_PENDING_AVERAGE_DAYS = "pendingAverageDays"
     const val PREF_PENDING_AVERAGE_MONTHS = "pendingAverageMonths"
+    /** The days and months the server has no average for. */
+    const val PREF_ABSENT_AVERAGE_DAYS = "absentAverageDays"
+    const val PREF_ABSENT_AVERAGE_MONTHS = "absentAverageMonths"
     /** The installation ID this phone last saved in the user's pushDevices, to replace it when it changes. */
     const val PREF_PUSH_FID = "pushFid"
     /** Whether the scanner's how-to sheet has been shown once; after that it opens from its button. */

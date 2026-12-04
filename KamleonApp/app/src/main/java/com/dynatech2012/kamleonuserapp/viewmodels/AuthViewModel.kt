@@ -436,8 +436,7 @@ class AuthViewModel @Inject constructor(
     fun logOut(restartStartupCheck: Boolean = false) {
         _uiState.value = 1
         viewModelScope.launch(Dispatchers.IO) {
-            sessionCleaner.clearLocalData()
-            authRepo.signOutSuspend()
+            sessionCleaner.clearLocalData { authRepo.signOutSuspend() }
             sessionWatcher.reset()
             fName = ""
             lName = ""

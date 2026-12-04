@@ -21,7 +21,8 @@ class SessionCleaner @Inject constructor(
     private val databaseRepository: DatabaseDataSource,
     private val sessionData: SessionData
 ) {
-    suspend fun clearLocalData() {
+    /** [signOut] runs once the data is gone and before anything can be saved again. */
+    suspend fun clearLocalData(signOut: suspend () -> Unit) {
         // Firestore only confirms a write once the server has it: with no network, or with a refused
         // session, it never would, and the logout would hang. It is best effort.
         val removed = withTimeoutOrNull(REMOTE_STEP_TIMEOUT_MS) { firestoreRepo.deleteToken() }
@@ -31,6 +32,7 @@ class SessionCleaner @Inject constructor(
         sessionData.clear {
             databaseRepository.deleteAllMeasures()
             SharedPrefUtil(appContext).removeUser()
+            signOut()
         }
     }
 

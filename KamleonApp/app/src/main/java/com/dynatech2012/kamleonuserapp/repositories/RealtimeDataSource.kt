@@ -56,7 +56,11 @@ class RealtimeDataSource @Inject constructor(
      * Edu:<br></br>
      * ------- DAILY AVERAGE MEASURES -------
     </font> */
-    suspend fun getDaysAverages(userId: String?, dayArray: List<LocalDate>): Response<ArrayList<AverageDailyMeasureData>> {
+    suspend fun getDaysAverages(
+        userId: String?,
+        dayArray: List<LocalDate>,
+        onMissing: (LocalDate) -> Unit = {}
+    ): Response<ArrayList<AverageDailyMeasureData>> {
         DebugLog.d(TAG) { "getDaysAverage" }
         if (userId == null) return notSignedIn(Operation.MeasuresDaily)
         val ref = averagesRef.child(userId).child(REALTIME_FOLDER_DAILY)
@@ -70,7 +74,10 @@ class RealtimeDataSource @Inject constructor(
                     val day = twoDigits(dayInt)
                     val read = gate.safeCall(Operation.MeasuresDaily, CallKind.Read) {
                         val map = ref.child(year.toString()).child(month).child(day).get().await()
-                        if (!map.exists()) throw MissingAverageException()
+                        if (!map.exists()) {
+                            onMissing(dayItem)
+                            throw MissingAverageException()
+                        }
                         AverageDailyMeasureData(map, year, monthInt, dayInt)
                     }
                     read.dataValue?.let { Result.success(it) }
@@ -88,7 +95,11 @@ class RealtimeDataSource @Inject constructor(
      * ------- MONTHLY AVERAGE MEASURES -------
     </font> */
 
-    suspend fun getMonthsAverages(userId: String?, monthArray: List<LocalDate>): Response<ArrayList<AverageMonthlyMeasureData>> {
+    suspend fun getMonthsAverages(
+        userId: String?,
+        monthArray: List<LocalDate>,
+        onMissing: (LocalDate) -> Unit = {}
+    ): Response<ArrayList<AverageMonthlyMeasureData>> {
         DebugLog.d(TAG) { "getMonthAverage" }
         if (userId == null) return notSignedIn(Operation.MeasuresMonthly)
         val ref = averagesRef.child(userId).child(REALTIME_FOLDER_MONTHLY)
@@ -100,7 +111,10 @@ class RealtimeDataSource @Inject constructor(
                     val month = twoDigits(monthInt)
                     val read = gate.safeCall(Operation.MeasuresMonthly, CallKind.Read) {
                         val map = ref.child(year.toString()).child(month).get().await()
-                        if (!map.exists()) throw MissingAverageException()
+                        if (!map.exists()) {
+                            onMissing(monthItem)
+                            throw MissingAverageException()
+                        }
                         AverageMonthlyMeasureData(map, year, monthInt)
                     }
                     read.dataValue?.let { Result.success(it) }
