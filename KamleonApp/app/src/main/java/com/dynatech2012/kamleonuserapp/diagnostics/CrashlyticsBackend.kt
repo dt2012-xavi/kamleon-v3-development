@@ -4,7 +4,10 @@ import com.google.firebase.crashlytics.CustomKeysAndValues
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 
 /** Sends the reports to Firebase Crashlytics, which keeps the trail and the keys with each of them. */
-class CrashlyticsBackend(private val crashlytics: FirebaseCrashlytics = FirebaseCrashlytics.getInstance()) : CrashBackend {
+class CrashlyticsBackend(create: () -> FirebaseCrashlytics = FirebaseCrashlytics::getInstance) : CrashBackend {
+    // Created on first use, inside Diagnostics, which swallows what it throws: not while the app starts.
+    private val crashlytics by lazy(create)
+
     override fun log(line: String) = crashlytics.log(line)
 
     override fun setKey(name: String, value: String) = crashlytics.setCustomKey(name, value)
