@@ -65,7 +65,9 @@ Solo rastro: sin red, credenciales erróneas, email ya registrado, contraseña d
 
 - Activar las alertas por correo de incidencias nuevas y regresiones.
 - Complementar con Android Vitals en Play Console.
-- Sin Analytics no hay *breadcrumbs* automáticos. Falta confirmar en la consola si «usuarios sin fallos» y las alertas de velocidad siguen disponibles.
+- Sin Analytics no hay *breadcrumbs* automáticos.
+- Confirmado en la consola de `kamleon-development` (2026-12-04): líneas legibles en un release (el *mapping* se sube), claves y rastro completos, y «usuarios sin bloqueos» y «sesiones sin fallas» disponibles sin Analytics. Las alertas de velocidad siguen sin confirmar.
+- Los errores capturados están en el filtro «Errores recuperables».
 
 ## Comprobar un build release
 
