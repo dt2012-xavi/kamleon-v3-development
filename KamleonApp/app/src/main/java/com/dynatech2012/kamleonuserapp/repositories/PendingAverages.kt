@@ -42,6 +42,12 @@ internal fun <T : Comparable<in T>> periodsToFetch(
 internal fun <T : Comparable<in T>> givenUp(missing: Set<T>, pending: Set<T>, recentFrom: T): Set<T> =
     missing.filterNot { it in pending && it >= recentFrom }.toSet()
 
+/** How long the server is assumed to take to recompute an average after a sample arrives. */
+private const val AVERAGE_SETTLE_MS = 10 * 60 * 1000L
+
+/** Whether an average read [now] already counts the period's [newestSample]. */
+internal fun isSettled(newestSample: Long, now: Long): Boolean = now - newestSample >= AVERAGE_SETTLE_MS
+
 internal fun encodePeriods(periods: Set<Any>): String = periods.joinToString(",")
 
 /** A period that cannot be read is dropped; the samples will point at it again. */

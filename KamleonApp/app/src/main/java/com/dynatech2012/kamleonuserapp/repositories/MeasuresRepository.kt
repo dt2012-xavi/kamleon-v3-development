@@ -11,15 +11,16 @@ import com.dynatech2012.kamleonuserapp.database.MeasureData
 import com.dynatech2012.kamleonuserapp.utils.DebugLog
 import java.time.ZoneId
 import java.util.Date
-import javax.inject.Inject
 
-class MeasuresRepository @Inject constructor(
+/** Built by the DI module, which is why its constructor carries no annotation. */
+class MeasuresRepository(
     private val database: DatabaseDataSource,
     private val firestore: MeasureSource,
     private val realtime: AverageSource,
     private val mark: RetryMark,
     private val pending: PendingAverages,
-    private val session: SessionData
+    private val session: SessionData,
+    private val now: () -> Long = System::currentTimeMillis
 ) {
 
     private var lastDateLong = 0L       // last date in DB
@@ -130,7 +131,8 @@ class MeasuresRepository @Inject constructor(
         val averages = response.dataValue.orEmpty()
         val kept = session.write(epoch) {
             if (averages.isNotEmpty()) saveNewAverageDailyMeasuresToDB(averages)
-            pending.removeDays(averages.mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) })
+            val read = averages.mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) }
+            pending.removeDays(settled(read, ::dayOf))
             val gone = givenUp(missing, pending.days(), recentDay())
             pending.removeDays(gone)
             pending.markAbsentDays(gone)
@@ -160,13 +162,21 @@ class MeasuresRepository @Inject constructor(
         val averages = response.dataValue.orEmpty()
         val kept = session.write(epoch) {
             if (averages.isNotEmpty()) saveNewAverageMonthlyMeasuresToDB(averages)
-            pending.removeMonths(averages.mapTo(HashSet()) { YearMonth.of(it.year, it.month) })
+            val read = averages.mapTo(HashSet()) { YearMonth.of(it.year, it.month) }
+            pending.removeMonths(settled(read) { YearMonth.from(dayOf(it)) })
             val gone = givenUp(missing, pending.months(), YearMonth.from(recentDay()))
             pending.removeMonths(gone)
             pending.markAbsentMonths(gone)
         }
         noteAverages("monthly", months.size, averages.size, missing.size)
         return if (kept) response else Response.Success(ArrayList())
+    }
+
+    /** Of the [periods] just read, those whose newest sample the server has had time to count. */
+    private fun <T> settled(periods: Set<T>, periodOf: (MeasureData) -> T): Set<T> {
+        val newest = stored.groupBy(periodOf).mapValues { (_, samples) -> samples.maxOf { it.analysisDate } }
+        val time = now()
+        return periods.filterTo(HashSet()) { period -> newest[period]?.let { isSettled(it, time) } ?: true }
     }
 
     /** From this day on, a missing average that a new sample is owed may still be on its way. */

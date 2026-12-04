@@ -24,7 +24,10 @@ class MeasuresRepositoryTest {
     private val today: LocalDate = LocalDate.now()
     private val longAgo: LocalDate = today.minusDays(60)
 
-    private fun repository() = MeasuresRepository(database.source, server, averages, mark, pending, session)
+    private val noon: Long = millisOf(today)
+    private var clock = noon + 60 * 60 * 1000
+
+    private fun repository() = MeasuresRepository(database.source, server, averages, mark, pending, session) { clock }
 
     private suspend fun MeasuresRepository.load(epoch: Int = sessionEpoch()) {
         getUserLastMeasureFromDB()
@@ -90,6 +93,28 @@ class MeasuresRepositoryTest {
         repository.getUserMonthlyAverages(null, before)
         assertEquals(1, server.calls)
         assertEquals(0, averages.calls)
+    }
+
+    /** The server computes the average after the sample arrives: one read at once may be the old one. */
+    @Test fun anAverageOfASampleJustTakenIsAskedForAgain() = runTest {
+        server.server = listOf(noon)
+        averages.known = setOf(today)
+        clock = noon + 60 * 1000
+        val repository = repository()
+        repository.load()
+        repository.getUserDailyAverages("user", repository.sessionEpoch())
+        assertEquals(1, database.daily.rows.size)
+        assertEquals(setOf(today), pending.days())
+    }
+
+    @Test fun anAverageOfASettledSampleIsNot() = runTest {
+        server.server = listOf(noon)
+        averages.known = setOf(today)
+        clock = noon + 11 * 60 * 1000
+        val repository = repository()
+        repository.load()
+        repository.getUserDailyAverages("user", repository.sessionEpoch())
+        assertTrue(pending.days().isEmpty())
     }
 
     @Test fun anOldMissingAverageIsGivenUp() = runTest {
