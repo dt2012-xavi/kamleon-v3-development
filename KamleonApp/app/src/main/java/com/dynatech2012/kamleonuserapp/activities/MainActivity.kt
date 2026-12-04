@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.activities
 
+import com.dynatech2012.kamleonuserapp.diagnostics.leaveTrail
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.viewmodels.ScanLinkState
 import com.dynatech2012.kamleonuserapp.fragments.TabFragment
@@ -119,6 +120,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), ScanLinkSheet.Host {
     override fun setBinding(): ActivityMainBinding = ActivityMainBinding.inflate(layoutInflater)
 
     override fun initView() {
+        (supportFragmentManager.findFragmentById(com.dynatech2012.kamleonuserapp.R.id.nav_host_fragment_main) as NavHostFragment)
+            .navController.leaveTrail(resources)
         setupSystemBarInsets()
         // Android's photo picker: no storage permission, and the photos screen people expect.
         val galleryLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->

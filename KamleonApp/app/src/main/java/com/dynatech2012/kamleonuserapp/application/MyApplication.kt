@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.application
 
+import com.dynatech2012.kamleonuserapp.diagnostics.ForegroundTracker
 import android.app.Application
 import android.content.res.Configuration
 import android.os.Build
@@ -36,6 +37,9 @@ class MyApplication: Application() {
         // Before any push arrives, so Firebase's own notifications use it too.
         NotificationService.createChannel(this)
         EnvironmentRibbon.install(this)
+        registerActivityLifecycleCallbacks(ForegroundTracker { inFront ->
+            Diagnostics.trail(if (inFront) "app foreground" else "app background")
+        })
         Analytics.init(this)
         val packageInfo = packageManager.getPackageInfo(packageName, 0)
         val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

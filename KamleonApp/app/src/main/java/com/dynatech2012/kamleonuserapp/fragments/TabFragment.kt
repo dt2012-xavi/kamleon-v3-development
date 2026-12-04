@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.fragments
 
+import com.dynatech2012.kamleonuserapp.diagnostics.leaveTrail
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.analytics.AppScreen
@@ -81,6 +82,7 @@ class TabFragment : BaseFragment<ActivityTabBinding>() {
         previewView = binding.cameraPreview
         binding.scanOverlay.frame = binding.ivScanFrame
         val navHostFragment = binding.navHostFragmentTab.getFragment<NavHostFragment>()
+        navHostFragment.navController.leaveTrail(resources)
         when (navHostFragment.childFragmentManager.fragments[0]) {
             is HomeFragment -> selectTab(0)
             is AnalyticFragment -> selectTab(1)
