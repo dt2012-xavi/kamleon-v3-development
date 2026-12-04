@@ -18,7 +18,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class SessionCleaner @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
     private val firestoreRepo: FirestoreDataSource,
-    private val databaseRepository: DatabaseDataSource
+    private val databaseRepository: DatabaseDataSource,
+    private val sessionData: SessionData
 ) {
     suspend fun clearLocalData() {
         // Firestore only confirms a write once the server has it: with no network, or with a refused
@@ -26,8 +27,11 @@ class SessionCleaner @Inject constructor(
         val removed = withTimeoutOrNull(REMOTE_STEP_TIMEOUT_MS) { firestoreRepo.deleteToken() }
         // Cut short, so the gate never heard of it: this phone may keep getting the user's pushes.
         if (removed == null) Diagnostics.problem(Operation.PushRemove, Problem.NOT_CONFIRMED)
-        databaseRepository.deleteAllMeasures()
-        SharedPrefUtil(appContext).removeUser()
+        // A load still running cannot save anything of this user once this starts.
+        sessionData.clear {
+            databaseRepository.deleteAllMeasures()
+            SharedPrefUtil(appContext).removeUser()
+        }
     }
 
     private companion object {

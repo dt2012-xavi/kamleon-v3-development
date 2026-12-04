@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.di
 
+import com.dynatech2012.kamleonuserapp.repositories.SessionData
 import com.dynatech2012.kamleonuserapp.repositories.PrefsPendingAverages
 import com.dynatech2012.kamleonuserapp.repositories.PendingAverages
 import com.dynatech2012.kamleonuserapp.database.AVERAGE_DAILY_MIGRATION_2_3
@@ -78,7 +79,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun measuresRepositoryProvider(databaseDataSource: DatabaseDataSource, firestoreDataSource: FirestoreDataSource, realtimeRepository: RealtimeDataSource, retryMark: RetryMark, pendingAverages: PendingAverages): MeasuresRepository = MeasuresRepository(databaseDataSource, firestoreDataSource, realtimeRepository, retryMark, pendingAverages)
+    fun measuresRepositoryProvider(databaseDataSource: DatabaseDataSource, firestoreDataSource: FirestoreDataSource, realtimeRepository: RealtimeDataSource, retryMark: RetryMark, pendingAverages: PendingAverages, sessionData: SessionData): MeasuresRepository = MeasuresRepository(databaseDataSource, firestoreDataSource, realtimeRepository, retryMark, pendingAverages, sessionData)
 
     @Provides
     @Singleton
