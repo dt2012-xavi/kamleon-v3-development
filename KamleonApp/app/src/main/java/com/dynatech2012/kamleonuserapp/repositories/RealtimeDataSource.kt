@@ -1,5 +1,8 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Detail
+import com.dynatech2012.kamleonuserapp.diagnostics.Problem
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.diagnostics.notSignedIn
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.constants.Constants
@@ -75,7 +78,7 @@ class RealtimeDataSource @Inject constructor(
                 }
             }.awaitAll()
         }
-        return averagesResult(results)
+        return averagesResult(Operation.MeasuresDaily, results)
     }
 
     /**
@@ -105,7 +108,7 @@ class RealtimeDataSource @Inject constructor(
                 }
             }.awaitAll()
         }
-        return averagesResult(results)
+        return averagesResult(Operation.MeasuresMonthly, results)
     }
 
     companion object {
@@ -117,9 +120,16 @@ class RealtimeDataSource @Inject constructor(
  * The outcome of reading each day or month on its own: what was read, or the first failure when
  * **every** read failed. A network failure must not look like "no data" (an empty success).
  */
-internal fun <T : Any> averagesResult(results: List<Result<T>>): Response<ArrayList<T>> {
+internal fun <T : Any> averagesResult(operation: Operation, results: List<Result<T>>): Response<ArrayList<T>> {
     val values = results.mapNotNull { it.getOrNull() }
     val firstFailure = results.firstNotNullOfOrNull { it.exceptionOrNull() }
+    if (values.isNotEmpty() && firstFailure != null) {
+        // The gate already reported each cause; this says that the rest was shown without them.
+        Diagnostics.problem(
+            operation, Problem.PARTIAL_RESULT,
+            mapOf(Detail.FAILED to results.size - values.size, Detail.TOTAL to results.size)
+        )
+    }
     return if (values.isEmpty() && firstFailure != null) {
         Response.Failure(firstFailure as Exception)
     } else {

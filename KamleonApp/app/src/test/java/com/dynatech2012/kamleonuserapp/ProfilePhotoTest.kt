@@ -1,10 +1,18 @@
 package com.dynatech2012.kamleonuserapp
 
 import com.dynatech2012.kamleonuserapp.utils.ProfilePhoto
+import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ProfilePhotoTest {
+
+    @Test
+    fun `writing a photo that cannot be compressed fails`() {
+        assertThrows(IOException::class.java) { ProfilePhoto.requireCompressed(false) }
+        ProfilePhoto.requireCompressed(true)
+    }
 
     @Test
     fun `a large landscape photo is decoded with its shorter side at 568`() {

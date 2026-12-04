@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.parseReporting
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.CENTERS_COLLECTION
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.INVITATIONS_COLLECTION
@@ -13,7 +15,6 @@ import com.dynatech2012.kamleonuserapp.models.InvitationRecord
 import com.dynatech2012.kamleonuserapp.models.InvitationRules
 import com.dynatech2012.kamleonuserapp.network.CallKind
 import com.dynatech2012.kamleonuserapp.network.NetworkGate
-import com.dynatech2012.kamleonuserapp.utils.DebugLog
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
@@ -54,7 +55,7 @@ class InvitationsDataSource @Inject constructor(
     suspend fun load(): Response<List<InvitationItem>> = gate.safeCall(Operation.InvitationsLoad, CallKind.Read) {
         val snapshot = db.collection(INVITATIONS_COLLECTION).whereEqualTo("email", email).get().await()
         // A document that cannot be read is skipped instead of hiding the whole list.
-        val records = snapshot.documents.mapNotNull { doc -> runCatching { record(doc) }.getOrNull() }
+        val records = parseReporting(Operation.InvitationsParse, snapshot.documents) { record(it) }
         val now = now()
         coroutineScope {
             records.flatMap {
@@ -111,7 +112,7 @@ class InvitationsDataSource @Inject constructor(
             val batch = db.batch()
             ids.forEach { batch.update(db.collection(INVITATIONS_COLLECTION).document(it), "uiStatus", "read") }
             batch.commit().await()
-        }.onFailure { DebugLog.d(TAG) { "Invitations not marked as read: ${it.javaClass.simpleName}" } }
+        }.onFailure { Diagnostics.failure(Operation.InvitationsMarkRead, it) }
     }
 
     /** Hides an expired invitation of this user. */
@@ -136,14 +137,14 @@ class InvitationsDataSource @Inject constructor(
                 .whereNotEqualTo("userRole", accepted.userRole)
                 .get().await()
                 .documents.forEach { it.reference.delete().await() }
-        }.onFailure { DebugLog.d(TAG) { "Other team roles not removed: ${it.javaClass.simpleName}" } }
+        }.onFailure { Diagnostics.failure(Operation.InvitationsCleanRoles, it) }
     }
 
     private suspend fun rebuildMember(userRef: com.google.firebase.firestore.DocumentReference) {
         runCatching {
             val data = userRef.get().await().data ?: return
             userRef.update("member", InvitationRules.memberOf(data)).await()
-        }.onFailure { DebugLog.d(TAG) { "Member not rebuilt: ${it.javaClass.simpleName}" } }
+        }.onFailure { Diagnostics.failure(Operation.InvitationsRebuildMember, it) }
     }
 
     private suspend fun loadName(collection: String, id: String) {
@@ -155,15 +156,11 @@ class InvitationsDataSource @Inject constructor(
                 listOf(doc.getString("name"), doc.getString("lastName")).filterNot { it.isNullOrBlank() }.joinToString(" ")
             } else doc.getString("name").orEmpty()
             if (name.isNotBlank()) names[key(collection, id)] = name.trim()
-        }
+        }.onFailure { Diagnostics.failure(Operation.InvitationsName, it) }
     }
 
     private fun key(collection: String, id: String) = "$collection/$id"
 
     private fun record(doc: DocumentSnapshot): InvitationRecord =
         InvitationRecord.from(doc.id, doc.data ?: emptyMap()) { (it as? Timestamp)?.seconds }
-
-    private companion object {
-        const val TAG = "InvitationsDataSource"
-    }
 }

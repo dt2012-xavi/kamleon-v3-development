@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Detail
 import com.dynatech2012.kamleonuserapp.diagnostics.Problem
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.diagnostics.notSignedIn
@@ -173,6 +174,15 @@ class FirestoreDataSource @Inject constructor(
         coroutineScope {
             ids.map { id -> async { id to db.collection(collection).document(id).get().await() } }
                 .awaitAll()
+                .also { read ->
+                    val missing = read.count { (_, doc) -> !doc.exists() }
+                    if (missing > 0) {
+                        Diagnostics.problem(
+                            Operation.ProfileRoles, Problem.DOCUMENT_SKIPPED,
+                            mapOf(Detail.FAILED to missing, Detail.TOTAL to read.size)
+                        )
+                    }
+                }
                 .filter { (_, doc) -> doc.exists() }
                 .associate { (id, doc) -> id to RoleEntity(doc.getString("name").orEmpty(), doc.getString("imageUrl")) }
         }
@@ -200,7 +210,7 @@ class FirestoreDataSource @Inject constructor(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        DebugLog.e(TAG) { "Profile thumbnail upload failed: ${e.javaClass.simpleName}" }
+                        Diagnostics.failure(Operation.PhotoThumbnail, e)
                         null
                     }
                 }
@@ -238,7 +248,7 @@ class FirestoreDataSource @Inject constructor(
             throw e
         } catch (e: Exception) {
             val notFound = (e as? StorageException)?.errorCode == StorageException.ERROR_OBJECT_NOT_FOUND
-            if (!notFound) DebugLog.e(TAG) { "Profile photo delete failed: ${e.javaClass.simpleName}" }
+            if (!notFound) Diagnostics.failure(Operation.PhotoDeleteFile, e)
         }
     }
 

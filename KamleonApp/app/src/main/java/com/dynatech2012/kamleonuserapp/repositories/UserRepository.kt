@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Problem
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import com.dynatech2012.kamleonuserapp.diagnostics.notSignedIn
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.analytics.Analytics
@@ -78,6 +80,9 @@ class UserRepository(private val gate: NetworkGate) {
         FirebaseInstallations.getInstance().getToken(true)
             .addOnCompleteListener { task: Task<InstallationTokenResult> ->
                 Timber.d("Installation token refresh after sign-out: success=%s", task.isSuccessful)
+                if (!task.isSuccessful) {
+                    Diagnostics.failure(Operation.AuthTokenRefresh, task.exception ?: IllegalStateException())
+                }
             }
     }
 
@@ -85,6 +90,7 @@ class UserRepository(private val gate: NetworkGate) {
         val oldEmail = auth.currentUser?.email ?: return notSignedIn(Operation.AuthChangePassword, "No email")
         val credential = EmailAuthProvider.getCredential(oldEmail, oldPwd)
         return gate.safeCall(Operation.AuthChangePassword, CallKind.Action) {
+            if (auth.currentUser == null) Diagnostics.problem(Operation.AuthChangePassword, Problem.NOT_SIGNED_IN)
             // Prompt the user to re-provide their sign-in credentials
             auth.currentUser?.reauthenticate(credential)?.await()
             auth.currentUser?.updatePassword(newPwd)?.await()

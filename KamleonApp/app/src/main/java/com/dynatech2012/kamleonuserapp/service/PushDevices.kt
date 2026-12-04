@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.service
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import android.content.Context
 import com.dynatech2012.kamleonuserapp.BuildConfig
 import com.dynatech2012.kamleonuserapp.constants.FirebaseConstants.USERS_COLLECTION
@@ -45,7 +47,10 @@ object PushDevices {
         } else {
             user.update(FieldPath.of(FIELD, fid), entry())
         }
-        return task.addOnSuccessListener { prefs.saveString(PREF_PUSH_FID, fid) }
+        return task
+            .addOnSuccessListener { prefs.saveString(PREF_PUSH_FID, fid) }
+            // Nobody waits for this when Firebase hands over a new ID: without it the phone just stops getting pushes.
+            .addOnFailureListener { Diagnostics.failure(Operation.PushSaveDevice, it) }
     }
 
     /**

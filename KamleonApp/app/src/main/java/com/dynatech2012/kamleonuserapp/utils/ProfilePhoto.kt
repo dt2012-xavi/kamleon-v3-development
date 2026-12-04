@@ -1,5 +1,8 @@
 package com.dynatech2012.kamleonuserapp.utils
 
+import java.io.IOException
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -41,7 +44,11 @@ object ProfilePhoto {
      * be read. Runs off the main thread. The decoder applies the photo's EXIF rotation, so camera
      * photos stay upright.
      */
-    fun prepare(context: Context, source: Uri): Prepared? = runCatching {
+    fun prepare(
+        context: Context,
+        source: Uri,
+        onError: (Throwable) -> Unit = { Diagnostics.failure(Operation.PhotoPrepare, it) }
+    ): Prepared? = runCatching {
         val decoder = ImageDecoder.createSource(context.contentResolver, source)
         val decoded = ImageDecoder.decodeBitmap(decoder) { d, info, _ ->
             val (width, height) = decodeSize(info.size.width, info.size.height)
@@ -56,12 +63,17 @@ object ProfilePhoto {
         if (square !== decoded) square.recycle()
         decoded.recycle()
         Prepared(full, thumbnail)
-    }.getOrNull()
+    }.onFailure(onError).getOrNull()
+
+    /** A photo that could not be written must not be uploaded. */
+    internal fun requireCompressed(compressed: Boolean) {
+        if (!compressed) throw IOException("The photo could not be compressed")
+    }
 
     private fun writeJpeg(context: Context, square: Bitmap, size: Int, name: String): Uri {
         val scaled = square.scale(size, size)
         val file = File(context.cacheDir, name)
-        file.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+        file.outputStream().use { requireCompressed(scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it)) }
         if (scaled !== square) scaled.recycle()
         return Uri.fromFile(file)
     }

@@ -71,6 +71,20 @@ private fun copyOf(operation: Operation, error: Throwable, causesLeft: Int): Han
 internal fun describe(operation: Operation, error: Throwable): String =
     "${operation.id} ${error.javaClass.simpleName.ifEmpty { "Exception" }} ${failureCodeOf(error)}"
 
+/**
+ * Parses each of [items] on its own, so one that cannot be read does not take the rest with it, and
+ * reports how many were left out and why.
+ */
+internal fun <A, B : Any> parseReporting(operation: Operation, items: List<A>, parse: (A) -> B): List<B> {
+    val failures = mutableListOf<Throwable>()
+    val parsed = items.mapNotNull { item -> runCatching { parse(item) }.onFailure { failures += it }.getOrNull() }
+    failures.firstOrNull()?.let { first ->
+        Diagnostics.problem(operation, Problem.DOCUMENT_SKIPPED, mapOf(Detail.FAILED to failures.size, Detail.TOTAL to items.size))
+        Diagnostics.failure(operation, first)
+    }
+    return parsed
+}
+
 /** A call that could not even be made because there is no signed-in user: reported, and a failure. */
 internal fun notSignedIn(operation: Operation, message: String = "User not logged in"): Response.Failure {
     Diagnostics.problem(operation, Problem.NOT_SIGNED_IN)

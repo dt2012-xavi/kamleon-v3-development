@@ -1,5 +1,8 @@
 package com.dynatech2012.kamleonuserapp.security
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Problem
+import com.dynatech2012.kamleonuserapp.diagnostics.Operation
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,7 +40,11 @@ class PasswordPolicyException(val reason: PasswordPolicyReason) : Exception("Pas
 class PasswordPolicy(
     private val strengthEstimator: PasswordStrengthEstimator,
     private val breachChecker: PasswordBreachChecker,
-    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** The password is accepted without the check: somebody should know. */
+    private val onBreachCheckFailed: (Throwable) -> Unit = {
+        Diagnostics.problem(Operation.AuthBreachCheck, Problem.UNAVAILABLE)
+    }
 ) {
     /**
      * Live feedback for the strength bar: anything outside the length limits is weak right away
@@ -62,6 +69,7 @@ class PasswordPolicy(
         } catch (e: Exception) {
             // Fail open. Never log the password or anything derived from it.
             Timber.w("Password breach check unavailable (%s); skipping it", e.javaClass.simpleName)
+            onBreachCheckFailed(e)
             false
         }
         return if (breached) PasswordPolicyResult.Rejected(PasswordPolicyReason.BREACHED) else PasswordPolicyResult.Valid
