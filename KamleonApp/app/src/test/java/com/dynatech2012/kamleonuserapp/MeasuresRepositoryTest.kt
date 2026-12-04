@@ -125,4 +125,41 @@ class MeasuresRepositoryTest {
         assertTrue(pending.days().isEmpty())
         assertEquals(setOf(longAgo), pending.absentDays())
     }
+
+    @Test fun aStaleLoadDoesNotEmptyTheNewSessionsCache() = runTest {
+        server.server = listOf(millisOf(longAgo))
+        val answer = CompletableDeferred<Unit>()
+        server.beforeAnswer = { answer.await() }
+        val repository = repository()
+        val old = repository.sessionEpoch()
+        launch { repository.load(old) }
+        runCurrent()
+        session.clear { database.measures.rows.clear() }
+        server.beforeAnswer = {}
+        repository.load()
+        answer.complete(Unit)
+        advanceUntilIdle()
+        server.server = emptyList()
+        val kept = repository.getUserMeasuresFromFS("user", repository.sessionEpoch())
+        assertEquals(1, kept.dataValue!!.all.size)
+    }
+
+    @Test fun theNextSessionDoesNotSeeThePreviousSamples() = runTest {
+        server.server = listOf(millisOf(longAgo))
+        val repository = repository()
+        repository.load()
+        session.clear { database.measures.rows.clear() }
+        server.server = emptyList()
+        val answer = repository.getUserMeasuresFromFS("user", repository.sessionEpoch())
+        assertTrue(answer.dataValue!!.all.isEmpty())
+    }
+
+    @Test fun theRetryWindowFollowsTheRepositorysClock() = runTest {
+        clock = 1_000_000_000L
+        database.measures.rows += sampleAt(900_000_000L)
+        mark.retryFrom = 500_000_000L
+        server.server = listOf(600_000_000L)
+        repository().load()
+        assertTrue(database.measures.rows.any { it.analysisDate == 600_000_000L })
+    }
 }

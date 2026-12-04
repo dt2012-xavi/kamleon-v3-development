@@ -23,24 +23,35 @@ class MeasuresRepository(
     private val now: () -> Long = System::currentTimeMillis
 ) {
 
-    private var lastDateLong = 0L       // last date in DB
-    private var stored: List<MeasureData> = emptyList()
+    /** The samples in memory, the newest first, and the session they belong to. */
+    private class Samples(val epoch: Int, val list: List<MeasureData>)
+
+    private var samples = Samples(0, emptyList())
+
+    /** The current session's samples: what another one left in memory is not read. */
+    @Synchronized
+    private fun cached(): List<MeasureData> = if (samples.epoch == session.epoch()) samples.list else emptyList()
+
+    /** A load that outlived its session cannot replace what a newer one kept. */
+    @Synchronized
+    private fun keep(epoch: Int, list: List<MeasureData>) {
+        if (epoch >= samples.epoch) samples = Samples(epoch, list)
+    }
+
     suspend fun getUserLastMeasureFromDB(): Response<ArrayList<MeasureData>> {
         DebugLog.d(TAG) { "will try to get measures from DB 1" }
+        // Taken before reading: if the session ends meanwhile, what was read is not the next one's.
+        val epoch = session.epoch()
         val response = database.getAllMeasures()
         if (response.isSuccess) {
             val measures = response.dataValue
-            stored = measures.orEmpty()
+            keep(epoch, measures.orEmpty())
             DebugLog.d(TAG) { "got measures from DB 2 size ${measures?.size}" }
             if (measures?.isNotEmpty() == true) {
                 DebugLog.d(TAG) { "got measures from DB not empty" }
-                lastDateLong = measures[0].analysisDate
-                DebugLog.d(TAG) { "Latest local measure found" }
-
             }
             else {
                 DebugLog.w(TAG) { "got measures from DB EMPTY" }
-                lastDateLong = 0L
             }
         }
         return response
@@ -53,10 +64,11 @@ class MeasuresRepository(
     suspend fun getUserMeasuresFromFS(userId: String?, epoch: Int): Response<MergedMeasures> {
         if (epoch != session.epoch()) return Response.Success(MergedMeasures(emptyList(), emptyList()))
         DebugLog.d(TAG) { "will try to get measures from FS 1" }
-        val after = fetchAfter(lastDateLong, mark.retryFrom, System.currentTimeMillis())
+        val known = cached()
+        val after = fetchAfter(known.firstOrNull()?.analysisDate ?: 0L, mark.retryFrom, now())
         return when (val response = firestore.getUserMeasuresNoPag(userId, after)) {
             is Response.Success -> {
-                val merged = mergeMeasures(stored, response.data.measures)
+                val merged = mergeMeasures(known, response.data.measures)
                 DebugLog.d(TAG) { "got measures from FS, new: ${merged.fresh.size}" }
                 val kept = session.write(epoch) {
                     mark.retryFrom = response.data.oldestSkipped
@@ -71,14 +83,9 @@ class MeasuresRepository(
                         val saved = database.getAllMeasures().dataValue.orEmpty()
                         database.saveMeasures(ArrayList(mergeMeasures(saved, merged.fresh).fresh))
                     }
-                    stored = merged.all
-                    lastDateLong = merged.all.firstOrNull()?.analysisDate ?: 0L
+                    keep(epoch, merged.all)
                 }
-                if (!kept) {
-                    stored = emptyList()
-                    lastDateLong = 0L
-                    return Response.Success(MergedMeasures(emptyList(), emptyList()))
-                }
+                if (!kept) return Response.Success(MergedMeasures(emptyList(), emptyList()))
                 Response.Success(merged)
             }
             is Response.Failure -> response
@@ -124,7 +131,7 @@ class MeasuresRepository(
         if (epoch != session.epoch()) return Response.Success(ArrayList())
         val have = database.getAllAverageDailyMeasures().dataValue.orEmpty()
             .mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) }
-        val days = periodsToFetch(pending.days(), stored.mapTo(HashSet()) { dayOf(it) }, have, pending.absentDays())
+        val days = periodsToFetch(pending.days(), cached().mapTo(HashSet()) { dayOf(it) }, have, pending.absentDays())
         if (days.isEmpty()) return Response.Success(ArrayList())
         val missing: MutableSet<LocalDate> = ConcurrentHashMap.newKeySet()
         val response = realtime.getDaysAverages(userId, days) { missing += it }
@@ -154,7 +161,7 @@ class MeasuresRepository(
         val have = database.getAllAverageMonthlyMeasures().dataValue.orEmpty()
             .mapTo(HashSet()) { YearMonth.of(it.year, it.month) }
         val months = periodsToFetch(
-            pending.months(), stored.mapTo(HashSet()) { YearMonth.from(dayOf(it)) }, have, pending.absentMonths()
+            pending.months(), cached().mapTo(HashSet()) { YearMonth.from(dayOf(it)) }, have, pending.absentMonths()
         )
         if (months.isEmpty()) return Response.Success(ArrayList())
         val missing: MutableSet<YearMonth> = ConcurrentHashMap.newKeySet()
@@ -174,20 +181,21 @@ class MeasuresRepository(
 
     /** Of the [periods] just read, those whose newest sample the server has had time to count. */
     private fun <T> settled(periods: Set<T>, periodOf: (MeasureData) -> T): Set<T> {
-        val newest = stored.groupBy(periodOf).mapValues { (_, samples) -> samples.maxOf { it.analysisDate } }
+        val newest = cached().groupBy(periodOf).mapValues { (_, samples) -> samples.maxOf { it.analysisDate } }
         val time = now()
         return periods.filterTo(HashSet()) { period -> newest[period]?.let { isSettled(it, time) } ?: true }
     }
 
     /** From this day on, a missing average that a new sample is owed may still be on its way. */
-    private fun recentDay(): LocalDate = LocalDate.now().minusDays(AVERAGE_WAIT_DAYS)
+    private fun recentDay(): LocalDate = dayOf(now()).minusDays(AVERAGE_WAIT_DAYS)
 
     /** One line for the whole batch: a line for each read would push everything else out of the trail. */
     private fun noteAverages(kind: String, asked: Int, read: Int, missing: Int) =
         Diagnostics.trail("averages $kind", mapOf("asked" to asked, "read" to read, "missing" to missing))
 
-    private fun dayOf(measure: MeasureData): LocalDate =
-        Instant.ofEpochMilli(measure.analysisDate).atZone(ZoneId.systemDefault()).toLocalDate()
+    private fun dayOf(measure: MeasureData): LocalDate = dayOf(measure.analysisDate)
+
+    private fun dayOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
 
     private suspend fun saveNewAverageMonthlyMeasuresToDB(measureDataList: List<AverageMonthlyMeasureData?>?) {
         if (measureDataList != null) {
