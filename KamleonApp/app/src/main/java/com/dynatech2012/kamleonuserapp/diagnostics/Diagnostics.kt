@@ -61,7 +61,7 @@ object Diagnostics {
         record(it, description, details, operation) {
             val here = Throwable().stackTrace
             HandledFailure(description, null).also { failure ->
-                failure.stackTrace = arrayOf(StackTraceElement("kamleon.${operation.id}", problem.name, "Operation.kt", 1)) + here
+                failure.stackTrace = arrayOf(operationFrame(operation, problem.name)) + here
             }
         }
     }

@@ -59,10 +59,17 @@ private const val MAX_CAUSES = 3
  * frame that happened to throw.
  */
 internal fun sanitized(operation: Operation, error: Throwable): HandledFailure {
-    val code = failureCodeOf(error)
-    val frame = StackTraceElement("kamleon.${operation.id}", code, "Operation.kt", 1)
+    val frame = operationFrame(operation, failureCodeOf(error))
     return copyOf(operation, error, MAX_CAUSES).also { it.stackTrace = arrayOf(frame) + error.stackTrace }
 }
+
+/**
+ * The frame a handled failure is grouped by. Crashlytics blames the first frame of the app's own
+ * package and skips any other, so the name has to live under it.
+ */
+internal fun operationFrame(operation: Operation, code: String) = StackTraceElement(
+    "com.dynatech2012.kamleonuserapp.op.${operation.id.replace('.', '_')}", code, "Operation.kt", 1
+)
 
 private fun copyOf(operation: Operation, error: Throwable, causesLeft: Int): HandledFailure {
     val cause = error.cause?.takeIf { causesLeft > 0 && it !== error }?.let { inner ->

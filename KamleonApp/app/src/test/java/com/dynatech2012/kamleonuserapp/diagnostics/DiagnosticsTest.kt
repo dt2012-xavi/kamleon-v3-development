@@ -28,7 +28,18 @@ class DiagnosticsTest {
         assertFalse(sent.contains("ana@example.com"))
         assertFalse(sent.contains("AbC123"))
         assertEquals("profile.read IllegalStateException none", fake.records.single().message)
-        assertEquals("kamleon.profile.read", fake.records.single().stackTrace[0].className)
+        assertEquals("com.dynatech2012.kamleonuserapp.op.profile_read", fake.records.single().stackTrace[0].className)
+    }
+
+    /** Crashlytics blames the first frame of the app's own package and skips any other. */
+    @Test fun theFirstFrameIsInTheAppPackageAndNamesTheOperation() {
+        Diagnostics.failure(Operation.QrLink, IllegalStateException())
+        Diagnostics.problem(Operation.InvitationsParse, Problem.UNAVAILABLE)
+        val (failure, problem) = fake.records.map { it.stackTrace[0] }
+        assertEquals("com.dynatech2012.kamleonuserapp.op.qr_link", failure.className)
+        assertEquals("none", failure.methodName)
+        assertEquals("com.dynatech2012.kamleonuserapp.op.invitations_parse", problem.className)
+        assertEquals("UNAVAILABLE", problem.methodName)
     }
 
     @Test fun theSameFailureIsRecordedOnce() {

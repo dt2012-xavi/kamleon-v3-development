@@ -18,7 +18,7 @@ Contraseñas, PIN o hashes, tokens, FID, email, nombre, UID, IDs de unidad, sesi
 
 ## Cómo leer un informe
 
-1. **Agrupación:** los errores capturados se agrupan por un primer marco sintético, `kamleon.<operación>`, con el código del servicio (o el problema) como método.
+1. **Agrupación:** los errores capturados se agrupan por un primer marco sintético, `com.dynatech2012.kamleonuserapp.op.<operación>` (con `_` en lugar de `.`, p. ej. `qr_link`), con el código del servicio (o el problema) como método. Tiene que estar en el paquete de la app: Crashlytics atribuye la incidencia al primer marco de ese paquete.
 2. **Título:** `<operación> <clase> <código>` o `<operación> <PROBLEMA>`.
 3. **Claves:** `last_failure` y `failures` dicen qué falló antes y cuántas veces; `error_code` es el código `KL-AND-xxx` que ve la persona ([error-codes.md](error-codes.md)).
 4. **Registros:** el rastro, en orden. `repeat N …` es la enésima vez que pasa en esta ejecución; solo se anota al doblarse (2, 4, 8…).
