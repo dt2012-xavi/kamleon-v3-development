@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.di
 
+import com.dynatech2012.kamleonuserapp.repositories.PrefsRetryMark
+import com.dynatech2012.kamleonuserapp.repositories.RetryMark
 import android.content.Context
 import androidx.room.Room
 import coil.ImageLoader
@@ -73,7 +75,11 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun measuresRepositoryProvider(databaseDataSource: DatabaseDataSource, firestoreDataSource: FirestoreDataSource, realtimeRepository: RealtimeDataSource): MeasuresRepository = MeasuresRepository(databaseDataSource, firestoreDataSource, realtimeRepository)
+    fun measuresRepositoryProvider(databaseDataSource: DatabaseDataSource, firestoreDataSource: FirestoreDataSource, realtimeRepository: RealtimeDataSource, retryMark: RetryMark): MeasuresRepository = MeasuresRepository(databaseDataSource, firestoreDataSource, realtimeRepository, retryMark)
+
+    @Provides
+    @Singleton
+    fun retryMarkProvider(@ApplicationContext appContext: Context): RetryMark = PrefsRetryMark(appContext)
     @Provides
     @Singleton
     fun databaseDataSourceProvider(measureDataDao: MeasureDataDao, dailyMeasureDataDao: AverageDailyMeasureDataDao, monthlyMeasureDataDao: AverageMonthlyMeasureDataDao): DatabaseDataSource = DatabaseDataSource(measureDataDao, dailyMeasureDataDao, monthlyMeasureDataDao)

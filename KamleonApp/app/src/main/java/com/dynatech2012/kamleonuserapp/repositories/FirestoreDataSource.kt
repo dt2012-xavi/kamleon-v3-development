@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import com.dynatech2012.kamleonuserapp.diagnostics.parseReporting
 import com.dynatech2012.kamleonuserapp.diagnostics.Detail
 import com.dynatech2012.kamleonuserapp.diagnostics.Problem
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
@@ -255,7 +256,7 @@ class FirestoreDataSource @Inject constructor(
     suspend fun getUserMeasuresNoPag(
         userId: String?,
         lastDate: Long?
-    ): Response<ArrayList<MeasureData>> {
+    ): Response<FetchedMeasures> {
         val query: Query = db.collection(FirebaseConstants.MEASURES_COLLECTION)
         val date = Date(lastDate?.plus(1) ?: 0)
         val timestamp = com.google.firebase.Timestamp(date)
@@ -271,11 +272,22 @@ class FirestoreDataSource @Inject constructor(
         return gate.safeCall(Operation.MeasuresFetch, CallKind.Read) {
             val snapshot = task.get().await()
             DebugLog.d(TAG) { "got measures from FS size: ${snapshot.documents.size}" }
-            val measuresRaw: List<RawMeasureData> = snapshot.toObjects(RawMeasureData::class.java)
-            DebugLog.d(TAG) { "got measures from FS parsed size: ${measuresRaw.size}" }
-            val measures: ArrayList<MeasureData> = ArrayList(measuresRaw.map { MeasureData(it) })
-            DebugLog.d(TAG) { "got measures from FS 23 converted to MeasureData size: ${measures.size}" }
-            measures
+            // Each document on its own: one that cannot be read must not hide all the new ones.
+            val skipped = mutableListOf<Long>()
+            var firstFailure: Throwable? = null
+            val measures = parseReporting(Operation.MeasuresFetch, snapshot.documents) { document ->
+                try {
+                    MeasureData(checkNotNull(document.toObject(RawMeasureData::class.java)))
+                } catch (e: Exception) {
+                    if (firstFailure == null) firstFailure = e
+                    runCatching { document.getTimestamp(FirebaseConstants.kANALYSIS_DATE)?.toDate()?.time }
+                        .getOrNull()?.let { skipped += it }
+                    throw e
+                }
+            }
+            // None could be read: that is a failed load, not "no new samples".
+            if (measures.isEmpty()) firstFailure?.let { throw it }
+            FetchedMeasures(measures, skipped.minOrNull())
         }
     }
 

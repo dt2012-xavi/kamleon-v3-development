@@ -236,16 +236,13 @@ class MainViewModel @Inject constructor(
         val responseMeasuresFS =
             measuresRepository.getUserMeasuresFromFS(userRepository.uuid)//.collect { meas ->
         if (responseMeasuresFS.isSuccess && responseMeasuresFS.dataValue != null) {
-            DebugLog.d(TAG) { "got measures from FS success size: ${responseMeasuresFS.dataValue?.size}" }
-            responseMeasuresFS.dataValue?.let { measuresFB ->
-                measuresLoaded.addAll(measuresFB)
+            DebugLog.d(TAG) { "got measures from FS: ${responseMeasuresFS.dataValue?.all?.size}" }
+            responseMeasuresFS.dataValue?.let { merged ->
+                measuresLoaded.clear()
+                measuresLoaded.addAll(merged.all)
                 _measures.postValue(measuresLoaded)
-                if (measuresFB.size > 0) {
-                    DebugLog.d(TAG) { "got measures from FS not empty" }
-                    _lastMeasure.postValue(measuresFB[0])
-                } else {
-                    DebugLog.d(TAG) { "got measures from FS EMPTY" }
-                }
+                // The newest of all: a sample read late can be older than what is on screen.
+                if (merged.fresh.isNotEmpty()) _lastMeasure.postValue(merged.all.first())
             }
         }
         // Only matters while nothing is shown: Home ignores it once it has a sample on screen.

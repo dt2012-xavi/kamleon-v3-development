@@ -11,16 +11,19 @@ import javax.inject.Inject
 class MeasuresRepository @Inject constructor(
     private val database: DatabaseDataSource,
     private val firestore: FirestoreDataSource,
-    private val realtime: RealtimeDataSource
+    private val realtime: RealtimeDataSource,
+    private val mark: RetryMark
 ) {
 
     private var lastDateLong = 0L       // last date in DB
     private var newMeasuresFS = ArrayList<MeasureData>()
+    private var stored: List<MeasureData> = emptyList()
     suspend fun getUserLastMeasureFromDB(): Response<ArrayList<MeasureData>> {
         DebugLog.d(TAG) { "will try to get measures from DB 1" }
         val response = database.getAllMeasures()
         if (response.isSuccess) {
             val measures = response.dataValue
+            stored = measures.orEmpty()
             DebugLog.d(TAG) { "got measures from DB 2 size ${measures?.size}" }
             if (measures?.isNotEmpty() == true) {
                 DebugLog.d(TAG) { "got measures from DB not empty" }
@@ -36,25 +39,27 @@ class MeasuresRepository @Inject constructor(
         return response
     }
 
-    suspend fun getUserMeasuresFromFS(userId: String?): Response<ArrayList<MeasureData>> {
+    /** Fetches what is new and saves it; the answer holds every sample, and which of them are new. */
+    suspend fun getUserMeasuresFromFS(userId: String?): Response<MergedMeasures> {
         DebugLog.d(TAG) { "will try to get measures from FS 1" }
-        val response = firestore.getUserMeasuresNoPag(userId, lastDateLong)
-        if (response.isSuccess) {
-            val measures = response.dataValue
-            DebugLog.d(TAG) { "got measures from FS 2 size ${measures?.size}" }
-
-            if (measures?.isNotEmpty() == true) {
-                DebugLog.d(TAG) { "got measures from FS not empty" }
-                database.saveMeasures(measures)
-                lastDateLong = measures[0].analysisDate
-                newMeasuresFS = measures
-                DebugLog.d(TAG) { "Latest remote measure found" }
+        val after = fetchAfter(lastDateLong, mark.retryFrom, System.currentTimeMillis())
+        return when (val response = firestore.getUserMeasuresNoPag(userId, after)) {
+            is Response.Success -> {
+                val merged = mergeMeasures(stored, response.data.measures)
+                DebugLog.d(TAG) { "got measures from FS, new: ${merged.fresh.size}" }
+                mark.retryFrom = response.data.oldestSkipped
+                if (merged.fresh.isNotEmpty()) {
+                    database.saveMeasures(ArrayList(merged.fresh))
+                    newMeasuresFS = ArrayList(merged.fresh)
+                }
+                stored = merged.all
+                lastDateLong = merged.all.firstOrNull()?.analysisDate ?: 0L
+                Response.Success(merged)
             }
-            else {
-                DebugLog.w(TAG) { "got measures from FS EMPTY" }
-            }
+            is Response.Failure -> response
+            is Response.Loading -> response
+            is Response.Inactive -> response
         }
-        return response
     }
 
     suspend fun getDailyAveragesFromDB(): Response<ArrayList<AverageDailyMeasureData>> {
