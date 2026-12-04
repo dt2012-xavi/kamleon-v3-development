@@ -15,8 +15,8 @@ import javax.inject.Inject
 
 class MeasuresRepository @Inject constructor(
     private val database: DatabaseDataSource,
-    private val firestore: FirestoreDataSource,
-    private val realtime: RealtimeDataSource,
+    private val firestore: MeasureSource,
+    private val realtime: AverageSource,
     private val mark: RetryMark,
     private val pending: PendingAverages,
     private val session: SessionData

@@ -59,7 +59,7 @@ class FirestoreDataSource @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
     private val userRepository: UserRepository,
     private val gate: NetworkGate
-) {
+) : MeasureSource {
     private val db = Firebase.firestore
     private lateinit var user: CustomUser
     private val storage = Firebase.storage
@@ -253,7 +253,7 @@ class FirestoreDataSource @Inject constructor(
         }
     }
 
-    suspend fun getUserMeasuresNoPag(
+    override suspend fun getUserMeasuresNoPag(
         userId: String?,
         lastDate: Long?
     ): Response<FetchedMeasures> {

@@ -36,7 +36,7 @@ import com.dynatech2012.kamleonuserapp.utils.DebugLog
 class RealtimeDataSource @Inject constructor(
     private val userRepository: UserRepository,
     private val gate: NetworkGate
-) {
+) : AverageSource {
     private val db =  Firebase.database
     private val averagesRef = db.reference.child(REALTIME_COLLECTION_AVERAGES)
 
@@ -56,10 +56,10 @@ class RealtimeDataSource @Inject constructor(
      * Edu:<br></br>
      * ------- DAILY AVERAGE MEASURES -------
     </font> */
-    suspend fun getDaysAverages(
+    override suspend fun getDaysAverages(
         userId: String?,
         dayArray: List<LocalDate>,
-        onMissing: (LocalDate) -> Unit = {}
+        onMissing: (LocalDate) -> Unit
     ): Response<ArrayList<AverageDailyMeasureData>> {
         DebugLog.d(TAG) { "getDaysAverage" }
         if (userId == null) return notSignedIn(Operation.MeasuresDaily)
@@ -95,10 +95,10 @@ class RealtimeDataSource @Inject constructor(
      * ------- MONTHLY AVERAGE MEASURES -------
     </font> */
 
-    suspend fun getMonthsAverages(
+    override suspend fun getMonthsAverages(
         userId: String?,
         monthArray: List<LocalDate>,
-        onMissing: (LocalDate) -> Unit = {}
+        onMissing: (LocalDate) -> Unit
     ): Response<ArrayList<AverageMonthlyMeasureData>> {
         DebugLog.d(TAG) { "getMonthAverage" }
         if (userId == null) return notSignedIn(Operation.MeasuresMonthly)
