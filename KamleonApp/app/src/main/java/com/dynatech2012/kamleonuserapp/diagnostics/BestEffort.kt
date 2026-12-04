@@ -5,15 +5,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Runs a step the caller can do without: its failure is reported and goes no further. A cancellation
- * does go further, unlike with runCatching: whoever cancelled wants the work to stop.
+ * Runs a step the caller can do without: its failure is reported and goes no further, serious errors such
+ * as a missing class included. Two things do go further, unlike with runCatching: a cancellation, as
+ * whoever cancelled wants the work to stop, and a failure of the machine itself, such as no memory left.
  */
 internal suspend fun bestEffort(operation: Operation, block: suspend () -> Unit) {
     try {
         block()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (e: VirtualMachineError) {
+        throw e
+    } catch (e: Throwable) {
         Diagnostics.failure(operation, e)
     }
 }

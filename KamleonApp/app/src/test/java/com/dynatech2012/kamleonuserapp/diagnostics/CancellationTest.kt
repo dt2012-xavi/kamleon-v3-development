@@ -63,4 +63,15 @@ class CancellationTest {
         bestEffort(Operation.InvitationsName) { error("down") }
         assertEquals("invitations.name IllegalStateException none", fake.records.single().message)
     }
+
+    @Test fun anOptionalStepAbsorbsAMissingClass() = runTest {
+        bestEffort(Operation.InvitationsName) { throw NoClassDefFoundError("gone") }
+        assertEquals("invitations.name NoClassDefFoundError none", fake.records.single().message)
+    }
+
+    @Test fun aFailureOfTheMachineItselfStillGoesUp() = runTest {
+        val thrown = runCatching { bestEffort(Operation.InvitationsName) { throw OutOfMemoryError() } }
+        assertTrue(thrown.exceptionOrNull() is OutOfMemoryError)
+        assertTrue(fake.records.isEmpty())
+    }
 }
