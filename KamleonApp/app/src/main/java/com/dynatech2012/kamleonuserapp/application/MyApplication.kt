@@ -6,15 +6,21 @@ import android.os.Build
 import com.dynatech2012.kamleonuserapp.BuildConfig
 import com.dynatech2012.kamleonuserapp.R
 import com.dynatech2012.kamleonuserapp.analytics.Analytics
+import com.dynatech2012.kamleonuserapp.diagnostics.CrashlyticsBackend
+import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
+import com.dynatech2012.kamleonuserapp.network.NetworkMonitor
 import com.dynatech2012.kamleonuserapp.service.NotificationService
 import com.dynatech2012.kamleonuserapp.views.EnvironmentRibbon
 import com.google.firebase.FirebaseApp
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 import timber.log.Timber
 
 @HiltAndroidApp
 class MyApplication: Application() {
+
+    @Inject lateinit var networkMonitor: NetworkMonitor
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -25,6 +31,8 @@ class MyApplication: Application() {
         super.onCreate()
         if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
         FirebaseApp.initializeApp(this)
+        // First, so that whatever fails from here on is reported.
+        Diagnostics.init(CrashlyticsBackend()) { networkMonitor.isOnline }
         // Before any push arrives, so Firebase's own notifications use it too.
         NotificationService.createChannel(this)
         EnvironmentRibbon.install(this)

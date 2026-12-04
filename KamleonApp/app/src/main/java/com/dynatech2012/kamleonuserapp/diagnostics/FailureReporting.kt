@@ -1,0 +1,71 @@
+package com.dynatech2012.kamleonuserapp.diagnostics
+
+import com.dynatech2012.kamleonuserapp.models.InvitationException
+import com.dynatech2012.kamleonuserapp.network.NetworkUnavailableException
+import com.dynatech2012.kamleonuserapp.network.isConnectionProblem
+import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.functions.FirebaseFunctionsException
+import com.google.firebase.storage.StorageException
+import kotlinx.coroutines.CancellationException
+
+/** What a failure deserves: an event in Crashlytics, only a line in the trail, or nothing. */
+enum class Reporting { RECORD, TRAIL_ONLY, IGNORE }
+
+/**
+ * Crashlytics keeps few handled failures, so the ones that say nothing about the app only leave a
+ * trail: no network, what the person typed wrong, and answers that are simply out of date.
+ */
+internal fun reportingOf(operation: Operation, error: Throwable, online: Boolean): Reporting = when {
+    error is CancellationException -> Reporting.IGNORE
+    error is NetworkUnavailableException -> Reporting.TRAIL_ONLY
+    !online && error is Exception && error.isConnectionProblem() -> Reporting.TRAIL_ONLY
+    error is FirebaseAuthInvalidCredentialsException ||
+        error is FirebaseAuthUserCollisionException ||
+        error is FirebaseAuthWeakPasswordException ||
+        error is FirebaseTooManyRequestsException -> Reporting.TRAIL_ONLY
+    error is FirebaseAuthInvalidUserException && operation == Operation.AuthSignIn -> Reporting.TRAIL_ONLY
+    error is InvitationException && error.noLongerValid -> Reporting.TRAIL_ONLY
+    else -> Reporting.RECORD
+}
+
+/** The service's own name for the failure; never its message. */
+internal fun failureCodeOf(error: Throwable): String = when (error) {
+    is FirebaseFirestoreException -> error.code.name
+    is FirebaseFunctionsException -> error.code.name
+    is FirebaseAuthException -> error.errorCode
+    is StorageException -> error.errorCode.toString()
+    is InvitationException -> error.reason.name
+    else -> "none"
+}
+
+/** A failure as it is sent: the operation, the class and the code, with the stack but no message. */
+internal class HandledFailure(message: String, cause: Throwable?) : Exception(message, cause)
+
+private const val MAX_CAUSES = 3
+
+/**
+ * Copies [error] without anything it says: messages can carry addresses, paths or ids. The first
+ * frame names the operation and the code, so Crashlytics groups by them rather than by the library
+ * frame that happened to throw.
+ */
+internal fun sanitized(operation: Operation, error: Throwable): HandledFailure {
+    val code = failureCodeOf(error)
+    val frame = StackTraceElement("kamleon.${operation.id}", code, "Operation.kt", 1)
+    return copyOf(operation, error, MAX_CAUSES).also { it.stackTrace = arrayOf(frame) + error.stackTrace }
+}
+
+private fun copyOf(operation: Operation, error: Throwable, causesLeft: Int): HandledFailure {
+    val cause = error.cause?.takeIf { causesLeft > 0 && it !== error }?.let { inner ->
+        copyOf(operation, inner, causesLeft - 1).also { it.stackTrace = inner.stackTrace }
+    }
+    return HandledFailure(describe(operation, error), cause)
+}
+
+internal fun describe(operation: Operation, error: Throwable): String =
+    "${operation.id} ${error.javaClass.simpleName.ifEmpty { "Exception" }} ${failureCodeOf(error)}"
