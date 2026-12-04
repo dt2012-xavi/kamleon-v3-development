@@ -57,6 +57,8 @@ Pantallas (`screen <nombre>`), hojas (`sheet <clave> shown|resultado`), eventos 
 
 Solo rastro: sin red, credenciales erróneas, email ya registrado, contraseña débil, demasiados intentos, usuario inexistente al entrar, invitación ya respondida o caducada. Una corrutina cancelada o un día o mes sin media no son nada; las medias dejan una línea por tanda (`averages daily asked=… read=… missing=…`). Todo lo demás se registra, **una vez por firma y ejecución**.
 
+Un paso opcional (`bestEffort`) registra como error recuperable cualquier fallo, incluidos los graves como una clase que falta; solo siguen hacia arriba la cancelación y los fallos de la máquina virtual (`VirtualMachineError`, como quedarse sin memoria).
+
 ## Límites de Crashlytics
 
 64 claves, 64 kB de rastro y los 8 errores capturados más recientes, que se envían en el siguiente arranque. Los ANR llegan desde Android 11.
