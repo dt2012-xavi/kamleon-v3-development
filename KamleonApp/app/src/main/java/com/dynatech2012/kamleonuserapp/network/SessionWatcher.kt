@@ -1,5 +1,6 @@
 package com.dynatech2012.kamleonuserapp.network
 
+import com.dynatech2012.kamleonuserapp.diagnostics.Detail
 import com.dynatech2012.kamleonuserapp.diagnostics.Operation
 import com.dynatech2012.kamleonuserapp.diagnostics.Diagnostics
 import androidx.lifecycle.LiveData
@@ -18,7 +19,12 @@ import com.dynatech2012.kamleonuserapp.viewmodels.errorCodeOf
  */
 class SessionWatcher(
     /** Told once for each session the server ends. */
-    private val onEnded: (Exception) -> Unit = { Diagnostics.failure(Operation.SessionEnded, it) }
+    private val onEnded: (Operation, Exception) -> Unit = { operation, e ->
+        // A refused sign-in is already reported as such.
+        if (operation != Operation.AuthSignIn) {
+            Diagnostics.failure(Operation.SessionEnded, e, mapOf(Detail.SOURCE to operation))
+        }
+    }
 ) {
     private val _ended = MutableLiveData<ErrorCode?>(null)
     internal val ended: LiveData<ErrorCode?> = _ended
@@ -27,10 +33,10 @@ class SessionWatcher(
     @Volatile private var reported = false
 
     @Synchronized
-    fun report(failure: Exception) {
+    fun report(operation: Operation, failure: Exception) {
         if (reported) return
         reported = true
-        onEnded(failure)
+        onEnded(operation, failure)
         _ended.postValue(errorCodeOf(failure))
     }
 

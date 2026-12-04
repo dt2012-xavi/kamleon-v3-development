@@ -30,7 +30,7 @@ enum class CallKind(val defaultTimeoutMs: Long) {
 class NetworkGate(
     val monitor: NetworkMonitor,
     /** Told when a call fails because the server ended the session (see [endsSession]). */
-    private val onSessionEnded: (Exception) -> Unit = {},
+    private val onSessionEnded: (Operation, Exception) -> Unit = { _, _ -> },
     private val endsSession: (Exception) -> Boolean = ::endsSession,
     /** Told of every failure with what the app was doing, so none goes unreported. */
     private val onCallFailed: (Operation, Exception) -> Unit = { operation, e -> Diagnostics.failure(operation, e) },
@@ -87,8 +87,11 @@ class NetworkGate(
         } catch (e: Exception) {
             // Only the kind of call and the class of the failure: its message may carry user data.
             Timber.w("%s call failed: %s", kind, e.javaClass.simpleName)
-            onCallFailed(operation, e)
-            if (endsSession(e)) onSessionEnded(e)
+            val ended = endsSession(e)
+            // An ended session is reported once, by whoever is told of it. At the login there is
+            // no session yet, so there the failure is the call's.
+            if (!ended || operation == Operation.AuthSignIn) onCallFailed(operation, e)
+            if (ended) onSessionEnded(operation, e)
             Result.failure(e)
         }
     }

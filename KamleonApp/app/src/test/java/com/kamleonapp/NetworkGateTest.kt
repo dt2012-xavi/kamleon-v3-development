@@ -119,7 +119,7 @@ class NetworkGateTest {
 
     @Test fun aFailureThatEndsTheSessionIsReportedOnce() = runTest {
         val reported = mutableListOf<Exception>()
-        val watching = NetworkGate(monitor, onSessionEnded = { reported += it }, endsSession = { it is Ended })
+        val watching = NetworkGate(monitor, onSessionEnded = { _, e -> reported += e }, endsSession = { it is Ended })
         val failure = Ended()
         val response = watching.safeCall(Operation.QrLink, CallKind.Read) { throw failure }
         assertEquals(listOf<Exception>(failure), reported)
@@ -128,7 +128,7 @@ class NetworkGateTest {
 
     @Test fun otherFailuresAndNoNetworkAreNotASessionEnd() = runTest {
         val reported = mutableListOf<Exception>()
-        val watching = NetworkGate(monitor, onSessionEnded = { reported += it }, endsSession = { it is Ended })
+        val watching = NetworkGate(monitor, onSessionEnded = { _, e -> reported += e }, endsSession = { it is Ended })
         watching.safeCall(Operation.QrLink, CallKind.Action) { throw IOException("offline") }
         watching.safeCall(Operation.QrLink, CallKind.Action) { throw IllegalStateException("x") }
         monitor.set(NetworkStatus.Offline)
@@ -177,9 +177,30 @@ class NetworkGateTest {
         assertEquals(listOf(Operation.QrLink), done)
     }
 
+    /** One ended session is one report, not the call's and the session's. */
+    @Test fun aFailureThatEndsTheSessionIsReportedOnlyAsThat() = runTest {
+        val failed = mutableListOf<Operation>()
+        val ended = mutableListOf<Operation>()
+        val gate = NetworkGate(
+            monitor, onSessionEnded = { op, _ -> ended += op }, endsSession = { it is Ended },
+            onCallFailed = { op, _ -> failed += op }
+        )
+        gate.safeCall<Int>(Operation.ProfileRead, CallKind.Read) { throw Ended() }
+        assertEquals(listOf(Operation.ProfileRead), ended)
+        assertTrue(failed.isEmpty())
+    }
+
+    /** At the login there is no session yet: what fails is the sign-in, and it is told as one. */
+    @Test fun aRefusedSignInIsReportedAsTheSignIn() = runTest {
+        val failed = mutableListOf<Operation>()
+        val gate = NetworkGate(monitor, endsSession = { it is Ended }, onCallFailed = { op, _ -> failed += op })
+        gate.safeCall<Int>(Operation.AuthSignIn, CallKind.Action) { throw Ended() }
+        assertEquals(listOf(Operation.AuthSignIn), failed)
+    }
+
     @Test fun theSessionEndAlsoComesFromCallsThatReturnNothing() = runTest {
         val reported = mutableListOf<Exception>()
-        val watching = NetworkGate(monitor, onSessionEnded = { reported += it }, endsSession = { it is Ended })
+        val watching = NetworkGate(monitor, onSessionEnded = { _, e -> reported += e }, endsSession = { it is Ended })
         watching.safeCallNullable(Operation.QrLink, CallKind.Action) { throw Ended() }
         assertEquals(1, reported.size)
     }
