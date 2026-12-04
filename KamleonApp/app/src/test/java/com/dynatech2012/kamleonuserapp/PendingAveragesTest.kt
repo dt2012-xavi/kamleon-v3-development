@@ -2,6 +2,8 @@ package com.dynatech2012.kamleonuserapp
 
 import com.dynatech2012.kamleonuserapp.repositories.PendingAverages
 import com.dynatech2012.kamleonuserapp.repositories.decodePeriods
+import com.dynatech2012.kamleonuserapp.repositories.decodeSeen
+import com.dynatech2012.kamleonuserapp.repositories.encodeSeen
 import com.dynatech2012.kamleonuserapp.repositories.encodePeriods
 import com.dynatech2012.kamleonuserapp.repositories.givenUp
 import com.dynatech2012.kamleonuserapp.repositories.periodsToFetch
@@ -15,10 +17,16 @@ class FakePendingAverages : PendingAverages {
     private val months = mutableSetOf<YearMonth>()
     override fun days(): Set<LocalDate> = days.toSet()
     override fun addDays(added: Set<LocalDate>) { days += added }
-    override fun removeDays(done: Set<LocalDate>) { days -= done }
+    override fun removeDays(done: Set<LocalDate>) { days -= done; seenDays -= done }
+    private val seenDays = mutableMapOf<LocalDate, Long>()
+    private val seenMonths = mutableMapOf<YearMonth, Long>()
+    override fun daysSeen(): Map<LocalDate, Long> = seenDays.toMap()
+    override fun markDaysSeen(days: Set<LocalDate>, at: Long) { days.forEach { seenDays[it] = at } }
+    override fun monthsSeen(): Map<YearMonth, Long> = seenMonths.toMap()
+    override fun markMonthsSeen(months: Set<YearMonth>, at: Long) { months.forEach { seenMonths[it] = at } }
     override fun months(): Set<YearMonth> = months.toSet()
     override fun addMonths(added: Set<YearMonth>) { months += added }
-    override fun removeMonths(done: Set<YearMonth>) { months -= done }
+    override fun removeMonths(done: Set<YearMonth>) { months -= done; seenMonths -= done }
     private val absentDays = mutableSetOf<LocalDate>()
     private val absentMonths = mutableSetOf<YearMonth>()
     override fun absentDays(): Set<LocalDate> = absentDays.toSet()
@@ -38,6 +46,12 @@ class PendingAveragesTest {
         // The next launch: nothing new, and an old average of that day is already stored.
         assertEquals(listOf(monday), periodsToFetch(store.days(), setOf(monday), setOf(monday)))
     }
+
+    @Test fun seenTimesSurviveEncodingAndBadOnesAreDropped() =
+        assertEquals(
+            mapOf(monday to 5L),
+            decodeSeen(encodeSeen(mapOf(monday to 5L)) + ",junk,2026-12-01=x", LocalDate::parse)
+        )
 
     @Test fun daysWithSamplesAndNoAverageAreRecovered() =
         assertEquals(listOf(tuesday), periodsToFetch(emptySet(), setOf(monday, tuesday), setOf(monday)))

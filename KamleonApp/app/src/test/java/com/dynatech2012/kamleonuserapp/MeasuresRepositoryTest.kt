@@ -113,8 +113,31 @@ class MeasuresRepositoryTest {
         clock = noon + 11 * 60 * 1000
         val repository = repository()
         repository.load()
+        // The sample has just reached the app: it is also waited for from then.
+        clock += 11 * 60 * 1000
         repository.getUserDailyAverages("user", repository.sessionEpoch())
         assertTrue(pending.days().isEmpty())
+    }
+
+    @Test fun aSampleThatArrivesLateIsReadAgainAfterTheWait() = runTest {
+        val day = today.minusDays(2)
+        server.server = listOf(millisOf(day))
+        averages.known = setOf(day)
+        val repository = repository()
+        repository.load()
+        repository.getUserDailyAverages("user", repository.sessionEpoch())
+        assertEquals(setOf(day), pending.days())
+        clock += 11 * 60 * 1000
+        repository.getUserDailyAverages("user", repository.sessionEpoch())
+        assertTrue(pending.days().isEmpty())
+        assertTrue(pending.daysSeen().isEmpty())
+    }
+
+    @Test fun anOldSampleThatArrivesIsNotNotedAsSeen() = runTest {
+        server.server = listOf(millisOf(longAgo))
+        repository().load()
+        assertTrue(pending.daysSeen().isEmpty())
+        assertTrue(pending.monthsSeen().isEmpty())
     }
 
     @Test fun anOldMissingAverageIsGivenUp() = runTest {

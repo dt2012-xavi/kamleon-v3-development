@@ -77,6 +77,7 @@ class MeasuresRepository(
                         val days = merged.fresh.mapTo(HashSet()) { dayOf(it) }
                         pending.addDays(days)
                         pending.addMonths(days.mapTo(HashSet()) { YearMonth.from(it) })
+                        noteArrival(merged.fresh)
                         pending.forgetAbsentDays(days)
                         pending.forgetAbsentMonths(days.mapTo(HashSet()) { YearMonth.from(it) })
                         // Another load may have saved some of them since this one read the database.
@@ -139,7 +140,7 @@ class MeasuresRepository(
         val kept = session.write(epoch) {
             if (averages.isNotEmpty()) saveNewAverageDailyMeasuresToDB(averages)
             val read = averages.mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) }
-            pending.removeDays(settled(read, ::dayOf))
+            pending.removeDays(settled(read, pending.daysSeen(), ::dayOf))
             val gone = givenUp(missing, pending.days(), recentDay())
             pending.removeDays(gone)
             pending.markAbsentDays(gone)
@@ -170,7 +171,7 @@ class MeasuresRepository(
         val kept = session.write(epoch) {
             if (averages.isNotEmpty()) saveNewAverageMonthlyMeasuresToDB(averages)
             val read = averages.mapTo(HashSet()) { YearMonth.of(it.year, it.month) }
-            pending.removeMonths(settled(read) { YearMonth.from(dayOf(it)) })
+            pending.removeMonths(settled(read, pending.monthsSeen()) { YearMonth.from(dayOf(it)) })
             val gone = givenUp(missing, pending.months(), YearMonth.from(recentDay()))
             pending.removeMonths(gone)
             pending.markAbsentMonths(gone)
@@ -179,11 +180,24 @@ class MeasuresRepository(
         return if (kept) response else Response.Success(ArrayList())
     }
 
-    /** Of the [periods] just read, those whose newest sample the server has had time to count. */
-    private fun <T> settled(periods: Set<T>, periodOf: (MeasureData) -> T): Set<T> {
+    /** Notes when the app got the recent ones of [fresh]: the server may have got them long after they were taken. */
+    private fun noteArrival(fresh: List<MeasureData>) {
+        val from = recentDay()
+        val days = fresh.map { dayOf(it) }.filterTo(HashSet()) { it >= from }
+        pending.markDaysSeen(days, now())
+        pending.markMonthsSeen(days.mapTo(HashSet()) { YearMonth.from(it) }, now())
+    }
+
+    /**
+     * Of the [periods] just read, those the server has had time to count: since their newest sample, and
+     * since the app got it ([seen]).
+     */
+    private fun <T> settled(periods: Set<T>, seen: Map<T, Long>, periodOf: (MeasureData) -> T): Set<T> {
         val newest = cached().groupBy(periodOf).mapValues { (_, samples) -> samples.maxOf { it.analysisDate } }
         val time = now()
-        return periods.filterTo(HashSet()) { period -> newest[period]?.let { isSettled(it, time) } ?: true }
+        return periods.filterTo(HashSet()) { period ->
+            listOfNotNull(newest[period], seen[period]).maxOrNull()?.let { isSettled(it, time) } ?: true
+        }
     }
 
     /** From this day on, a missing average that a new sample is owed may still be on its way. */

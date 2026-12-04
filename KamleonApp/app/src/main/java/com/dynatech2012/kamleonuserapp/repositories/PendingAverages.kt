@@ -15,6 +15,15 @@ interface PendingAverages {
     fun addMonths(added: Set<YearMonth>)
     fun removeMonths(done: Set<YearMonth>)
 
+    /**
+     * When the app received the latest recent sample of a pending period: the server may have got it long
+     * after it was taken, so its average is also waited for from then. Dropped with the period.
+     */
+    fun daysSeen(): Map<LocalDate, Long>
+    fun markDaysSeen(days: Set<LocalDate>, at: Long)
+    fun monthsSeen(): Map<YearMonth, Long>
+    fun markMonthsSeen(months: Set<YearMonth>, at: Long)
+
     /** The periods the server has no average for: not asked for again until a new sample changes them. */
     fun absentDays(): Set<LocalDate>
     fun markAbsentDays(added: Set<LocalDate>)
@@ -45,11 +54,19 @@ internal fun <T : Comparable<in T>> givenUp(missing: Set<T>, pending: Set<T>, re
 /** How long the server is assumed to take to recompute an average after a sample arrives. */
 private const val AVERAGE_SETTLE_MS = 10 * 60 * 1000L
 
-/** Whether an average read [now] already counts the period's [newestSample]. */
-internal fun isSettled(newestSample: Long, now: Long): Boolean = now - newestSample >= AVERAGE_SETTLE_MS
+/** Whether an average read [now] already counts what the period got at [since]. */
+internal fun isSettled(since: Long, now: Long): Boolean = now - since >= AVERAGE_SETTLE_MS
 
 internal fun encodePeriods(periods: Set<Any>): String = periods.joinToString(",")
 
 /** A period that cannot be read is dropped; the samples will point at it again. */
 internal fun <T : Any> decodePeriods(text: String?, parse: (CharSequence) -> T): Set<T> =
     text.orEmpty().split(',').mapNotNull { runCatching { parse(it) }.getOrNull() }.toSet()
+
+internal fun encodeSeen(seen: Map<out Any, Long>): String = seen.entries.joinToString(",") { "${it.key}=${it.value}" }
+
+/** An entry that cannot be read is dropped: its period then waits from its newest sample only. */
+internal fun <T : Any> decodeSeen(text: String?, parse: (CharSequence) -> T): Map<T, Long> =
+    text.orEmpty().split(',').mapNotNull { entry ->
+        runCatching { parse(entry.substringBefore('=')) to entry.substringAfter('=').toLong() }.getOrNull()
+    }.toMap()
