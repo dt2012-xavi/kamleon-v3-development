@@ -3,11 +3,17 @@ package com.dynatech2012.kamleonuserapp
 import com.dynatech2012.kamleonuserapp.repositories.MeasuresRepository
 import com.dynatech2012.kamleonuserapp.repositories.SessionData
 import java.time.LocalDate
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MeasuresRepositoryTest {
     private val database = FakeDatabase()
     private val server = FakeMeasureSource()
@@ -56,6 +62,34 @@ class MeasuresRepositoryTest {
         repository.getUserDailyAverages("user", repository.sessionEpoch())
         assertEquals(1, database.daily.rows.size)
         assertTrue(pending.days().isEmpty())
+    }
+
+    /** Two screens can load at the same time: both read the database before either saves. */
+    @Test fun twoLoadsAtOnceDoNotDuplicateASample() = runTest {
+        server.server = listOf(millisOf(longAgo))
+        val answer = CompletableDeferred<Unit>()
+        server.beforeAnswer = { answer.await() }
+        val first = repository()
+        val second = repository()
+        launch { first.load() }
+        launch { second.load() }
+        runCurrent()
+        answer.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, database.measures.rows.size)
+    }
+
+    @Test fun aFinishedSessionAsksForNothingElse() = runTest {
+        server.server = listOf(millisOf(longAgo))
+        val repository = repository()
+        val before = repository.sessionEpoch()
+        repository.load(before)
+        session.clear { database.measures.rows.clear() }
+        repository.getUserMeasuresFromFS(null, before)
+        repository.getUserDailyAverages(null, before)
+        repository.getUserMonthlyAverages(null, before)
+        assertEquals(1, server.calls)
+        assertEquals(0, averages.calls)
     }
 
     @Test fun anOldMissingAverageIsGivenUp() = runTest {

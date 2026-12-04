@@ -4,6 +4,7 @@ import com.dynatech2012.kamleonuserapp.database.MeasureData
 import com.dynatech2012.kamleonuserapp.repositories.RETRY_WINDOW_MS
 import com.dynatech2012.kamleonuserapp.repositories.fetchAfter
 import com.dynatech2012.kamleonuserapp.repositories.mergeMeasures
+import com.dynatech2012.kamleonuserapp.repositories.queryAfter
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,8 +14,10 @@ class MeasureSyncTest {
 
     @Test fun withNothingSkippedItFetchesAfterTheNewest() = assertEquals(500, fetchAfter(500, null, now))
 
-    /** The query asks for what is after this value plus one millisecond: the skipped sample must fall inside. */
-    @Test fun aBadSampleIsAskedForAgain() = assertEquals(now - 702, fetchAfter(now - 500, now - 700, now))
+    /** The query asks for what is after this value: the skipped sample must fall inside. */
+    @Test fun aBadSampleIsAskedForAgain() = assertEquals(now - 701, fetchAfter(now - 500, now - 700, now))
+
+    @Test fun aSampleOneMillisecondAfterTheNewestIsAskedFor() = assertEquals(1000L, queryAfter(1000).time)
 
     @Test fun anOldBadSampleIsGivenUp() =
         assertEquals(now - 500, fetchAfter(now - 500, now - RETRY_WINDOW_MS - 86_400_000, now))

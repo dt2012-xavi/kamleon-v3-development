@@ -258,8 +258,7 @@ class FirestoreDataSource @Inject constructor(
         lastDate: Long?
     ): Response<FetchedMeasures> {
         val query: Query = db.collection(FirebaseConstants.MEASURES_COLLECTION)
-        val date = Date(lastDate?.plus(1) ?: 0)
-        val timestamp = com.google.firebase.Timestamp(date)
+        val timestamp = com.google.firebase.Timestamp(queryAfter(lastDate))
         DebugLog.d(TAG) { "Fetching measurements from Firestore" }
         val task = query
             .whereEqualTo(FirebaseConstants.kUSERID_FIELD, userId)

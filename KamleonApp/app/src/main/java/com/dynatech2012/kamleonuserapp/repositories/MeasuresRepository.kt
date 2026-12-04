@@ -50,6 +50,7 @@ class MeasuresRepository @Inject constructor(
 
     /** Fetches what is new and saves it; the answer holds every sample, and which of them are new. */
     suspend fun getUserMeasuresFromFS(userId: String?, epoch: Int): Response<MergedMeasures> {
+        if (epoch != session.epoch()) return Response.Success(MergedMeasures(emptyList(), emptyList()))
         DebugLog.d(TAG) { "will try to get measures from FS 1" }
         val after = fetchAfter(lastDateLong, mark.retryFrom, System.currentTimeMillis())
         return when (val response = firestore.getUserMeasuresNoPag(userId, after)) {
@@ -65,12 +66,18 @@ class MeasuresRepository @Inject constructor(
                         pending.addMonths(days.mapTo(HashSet()) { YearMonth.from(it) })
                         pending.forgetAbsentDays(days)
                         pending.forgetAbsentMonths(days.mapTo(HashSet()) { YearMonth.from(it) })
-                        database.saveMeasures(ArrayList(merged.fresh))
+                        // Another load may have saved some of them since this one read the database.
+                        val saved = database.getAllMeasures().dataValue.orEmpty()
+                        database.saveMeasures(ArrayList(mergeMeasures(saved, merged.fresh).fresh))
                     }
                     stored = merged.all
                     lastDateLong = merged.all.firstOrNull()?.analysisDate ?: 0L
                 }
-                if (!kept) return Response.Success(MergedMeasures(emptyList(), emptyList()))
+                if (!kept) {
+                    stored = emptyList()
+                    lastDateLong = 0L
+                    return Response.Success(MergedMeasures(emptyList(), emptyList()))
+                }
                 Response.Success(merged)
             }
             is Response.Failure -> response
@@ -112,6 +119,8 @@ class MeasuresRepository @Inject constructor(
     }
 
     suspend fun getUserDailyAverages(userId: String?, epoch: Int): Response<ArrayList<AverageDailyMeasureData>> {
+        // The session ended: whoever asks now has no right to these, and there is nowhere to keep them.
+        if (epoch != session.epoch()) return Response.Success(ArrayList())
         val have = database.getAllAverageDailyMeasures().dataValue.orEmpty()
             .mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) }
         val days = periodsToFetch(pending.days(), stored.mapTo(HashSet()) { dayOf(it) }, have, pending.absentDays())
@@ -138,6 +147,8 @@ class MeasuresRepository @Inject constructor(
     }
 
     suspend fun getUserMonthlyAverages(userId: String?, epoch: Int): Response<ArrayList<AverageMonthlyMeasureData>> {
+        // The session ended: whoever asks now has no right to these, and there is nowhere to keep them.
+        if (epoch != session.epoch()) return Response.Success(ArrayList())
         val have = database.getAllAverageMonthlyMeasures().dataValue.orEmpty()
             .mapTo(HashSet()) { YearMonth.of(it.year, it.month) }
         val months = periodsToFetch(
