@@ -1,5 +1,8 @@
 package com.dynatech2012.kamleonuserapp.repositories
 
+import java.time.YearMonth
+import java.time.LocalDate
+import java.time.Instant
 import com.dynatech2012.kamleonuserapp.database.AverageDailyMeasureData
 import com.dynatech2012.kamleonuserapp.database.AverageMonthlyMeasureData
 import com.dynatech2012.kamleonuserapp.database.MeasureData
@@ -12,11 +15,11 @@ class MeasuresRepository @Inject constructor(
     private val database: DatabaseDataSource,
     private val firestore: FirestoreDataSource,
     private val realtime: RealtimeDataSource,
-    private val mark: RetryMark
+    private val mark: RetryMark,
+    private val pending: PendingAverages
 ) {
 
     private var lastDateLong = 0L       // last date in DB
-    private var newMeasuresFS = ArrayList<MeasureData>()
     private var stored: List<MeasureData> = emptyList()
     suspend fun getUserLastMeasureFromDB(): Response<ArrayList<MeasureData>> {
         DebugLog.d(TAG) { "will try to get measures from DB 1" }
@@ -49,8 +52,11 @@ class MeasuresRepository @Inject constructor(
                 DebugLog.d(TAG) { "got measures from FS, new: ${merged.fresh.size}" }
                 mark.retryFrom = response.data.oldestSkipped
                 if (merged.fresh.isNotEmpty()) {
+                    // Before saving them: their averages are owed even if the app stops right here.
+                    val days = merged.fresh.mapTo(HashSet()) { dayOf(it) }
+                    pending.addDays(days)
+                    pending.addMonths(days.mapTo(HashSet()) { YearMonth.from(it) })
                     database.saveMeasures(ArrayList(merged.fresh))
-                    newMeasuresFS = ArrayList(merged.fresh)
                 }
                 stored = merged.all
                 lastDateLong = merged.all.firstOrNull()?.analysisDate ?: 0L
@@ -95,18 +101,21 @@ class MeasuresRepository @Inject constructor(
     }
 
     suspend fun getUserDailyAverages(userId: String?): Response<ArrayList<AverageDailyMeasureData>> {
-        if (newMeasuresFS.isEmpty()) return Response.Success(ArrayList())
-        val dates = newMeasuresFS.map { Date(it.analysisDate).toInstant().atZone(ZoneId.systemDefault()).toLocalDate() }
-        val newDays = dates.distinct()
-        val response = realtime.getDaysAverages(userId, newDays)
+        val have = database.getAllAverageDailyMeasures().dataValue.orEmpty()
+            .mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) }
+        val days = periodsToFetch(pending.days(), stored.mapTo(HashSet()) { dayOf(it) }, have)
+        if (days.isEmpty()) return Response.Success(ArrayList())
+        val response = realtime.getDaysAverages(userId, days)
         if (response.isSuccess) {
-            val measures = response.dataValue
-            if (measures?.isNotEmpty() == true) {
-                DebugLog.d(TAG) { "got measures from FS not empty" }
-                saveNewAverageDailyMeasuresToDB(measures)
-            } }
+            val averages = response.dataValue
+            if (averages?.isNotEmpty() == true) {
+                saveNewAverageDailyMeasuresToDB(averages)
+                pending.removeDays(averages.mapTo(HashSet()) { LocalDate.of(it.year, it.month, it.day) })
+            }
+        }
         return response
     }
+
     private suspend fun saveNewAverageDailyMeasuresToDB(measureDataList: List<AverageDailyMeasureData?>?) {
         if (measureDataList != null) {
             val measureDataListNotNull = measureDataList.filterNotNull()
@@ -115,18 +124,23 @@ class MeasuresRepository @Inject constructor(
     }
 
     suspend fun getUserMonthlyAverages(userId: String?): Response<ArrayList<AverageMonthlyMeasureData>> {
-        if (newMeasuresFS.isEmpty()) return Response.Success(ArrayList())
-        val dates = newMeasuresFS.map { Date(it.analysisDate).toInstant().atZone(ZoneId.systemDefault()).toLocalDate() }
-        val newMonths = dates.distinctBy { it.year to it.month }
-        val response = realtime.getMonthsAverages(userId, newMonths)
+        val have = database.getAllAverageMonthlyMeasures().dataValue.orEmpty()
+            .mapTo(HashSet()) { YearMonth.of(it.year, it.month) }
+        val months = periodsToFetch(pending.months(), stored.mapTo(HashSet()) { YearMonth.from(dayOf(it)) }, have)
+        if (months.isEmpty()) return Response.Success(ArrayList())
+        val response = realtime.getMonthsAverages(userId, months.map { it.atDay(1) })
         if (response.isSuccess) {
-            val measures = response.dataValue
-            if (measures?.isNotEmpty() == true) {
-                DebugLog.d(TAG) { "got measures from FS not empty" }
-                saveNewAverageMonthlyMeasuresToDB(measures)
-            } }
+            val averages = response.dataValue
+            if (averages?.isNotEmpty() == true) {
+                saveNewAverageMonthlyMeasuresToDB(averages)
+                pending.removeMonths(averages.mapTo(HashSet()) { YearMonth.of(it.year, it.month) })
+            }
+        }
         return response
     }
+
+    private fun dayOf(measure: MeasureData): LocalDate =
+        Instant.ofEpochMilli(measure.analysisDate).atZone(ZoneId.systemDefault()).toLocalDate()
 
     private suspend fun saveNewAverageMonthlyMeasuresToDB(measureDataList: List<AverageMonthlyMeasureData?>?) {
         if (measureDataList != null) {

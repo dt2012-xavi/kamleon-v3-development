@@ -1,5 +1,7 @@
 package com.dynatech2012.kamleonuserapp.utils
 
+import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_PENDING_AVERAGE_MONTHS
+import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_PENDING_AVERAGE_DAYS
 import com.dynatech2012.kamleonuserapp.constants.PreferenceConstants.PREF_MEASURES_RETRY_FROM
 import android.content.Context
 import android.content.SharedPreferences
@@ -157,6 +159,8 @@ class SharedPrefUtil(private val mContext: Context) {
         removeKey(PREF_FIRST_LOGIN)
         removeKey(PREF_ACCEPTED_POLICY)
         removeKey(PREF_MEASURES_RETRY_FROM)
+        removeKey(PREF_PENDING_AVERAGE_DAYS)
+        removeKey(PREF_PENDING_AVERAGE_MONTHS)
     }
 
     companion object {

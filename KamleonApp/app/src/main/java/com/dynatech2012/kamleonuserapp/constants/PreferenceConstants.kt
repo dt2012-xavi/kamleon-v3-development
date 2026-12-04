@@ -18,6 +18,9 @@ object PreferenceConstants {
     const val PREF_ACCEPTED_POLICY = "acceptedPolicy"
     /** The date of the oldest sample that could not be read, to ask for it again. */
     const val PREF_MEASURES_RETRY_FROM = "measuresRetryFrom"
+    /** The days and months whose average is still to be fetched. */
+    const val PREF_PENDING_AVERAGE_DAYS = "pendingAverageDays"
+    const val PREF_PENDING_AVERAGE_MONTHS = "pendingAverageMonths"
     /** The installation ID this phone last saved in the user's pushDevices, to replace it when it changes. */
     const val PREF_PUSH_FID = "pushFid"
     /** Whether the scanner's how-to sheet has been shown once; after that it opens from its button. */
